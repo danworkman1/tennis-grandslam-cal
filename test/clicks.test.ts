@@ -1,83 +1,84 @@
-import { describe, expect, it } from "vitest";
-import { ClickCounter } from "../src/clicks.js";
+import { readFileSync } from "node:fs";
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { getPlatformProxy } from "wrangler";
 import worker from "../src/index.js";
 
 const ORIGIN = "https://grandslamcalendar.com";
 
-/** Just the storage surface ClickCounter uses, backed by a Map. */
-function makeCounter(): ClickCounter {
-  const store = new Map<string, unknown>();
-  const storage = {
-    get: async (key: string) => store.get(key),
-    put: async (key: string, value: unknown) => {
-      store.set(key, value);
-    },
-    list: async () => new Map([...store].sort(([a], [b]) => a.localeCompare(b))),
-  };
-  return new ClickCounter({ storage } as unknown as DurableObjectState);
-}
+// A real local D1 rather than a fake, because the counting happens in the SQL.
+let proxy: Awaited<ReturnType<typeof getPlatformProxy<{ CLICKS: D1Database }>>>;
 
-function makeEnv() {
-  // One counter per ID, as in production, so clicks and totals have to use the same one.
-  const counters = new Map<unknown, ClickCounter>();
-  const counterFor = (id: unknown) => {
-    if (!counters.has(id)) counters.set(id, makeCounter());
-    return counters.get(id)!;
-  };
-  return {
-    SLAMS: { get: async () => null, put: async () => {} } as unknown as KVNamespace,
-    PUBLIC_ORIGIN: ORIGIN,
-    REFRESH_TOKEN: "secret",
-    CLICKS: {
-      idFromName: (name: string) => name,
-      get: (id: unknown) => ({
-        fetch: (url: string, init?: RequestInit) => counterFor(id).fetch(new Request(url, init)),
-      }),
-    } as unknown as DurableObjectNamespace,
-  };
-}
+beforeAll(async () => {
+  proxy = await getPlatformProxy({ persist: false });
+  await proxy.env.CLICKS.prepare(readFileSync("schema.sql", "utf8")).run();
+}, 30_000);
 
-const send = (env: ReturnType<typeof makeEnv>, path: string, method = "GET") =>
-  worker.fetch(new Request(`${ORIGIN}${path}`, { method }), env, {} as ExecutionContext);
+afterAll(() => proxy.dispose());
 
-const today = () => new Date().toISOString().slice(0, 10);
+beforeEach(async () => {
+  await proxy.env.CLICKS.prepare("DELETE FROM clicks").run();
+});
+
+afterEach(() => {
+  vi.useRealTimers();
+});
+
+const send = (path: string, method = "GET", { origin = ORIGIN, token = "secret" as string | undefined } = {}) =>
+  worker.fetch(
+    new Request(`${origin}${path}`, { method }),
+    { SLAMS: { get: async () => null }, PUBLIC_ORIGIN: ORIGIN, REFRESH_TOKEN: token, CLICKS: proxy.env.CLICKS } as never,
+    {} as ExecutionContext,
+  );
+const totals = async () => (await send("/admin/clicks?key=secret")).json();
+const on = (day: string) => vi.setSystemTime(new Date(`${day}T12:00:00Z`));
 
 describe("click counting", () => {
   it("counts each subscribe button separately, by day", async () => {
-    const env = makeEnv();
-
+    on("2027-01-17");
     for (const button of ["apple", "apple", "google", "outlook", "copy"]) {
-      expect((await send(env, `/click/${button}`, "POST")).status).toBe(204);
+      expect((await send(`/click/${button}`, "POST")).status).toBe(204);
     }
+    on("2027-01-18");
+    await send("/click/apple", "POST");
 
-    const res = await send(env, "/admin/clicks?key=secret");
-    expect(await res.json()).toEqual({
-      [today()]: { apple: 2, google: 1, outlook: 1, copy: 1 },
+    expect(await totals()).toEqual({
+      "2027-01-17": { apple: 2, google: 1, outlook: 1, copy: 1 },
+      "2027-01-18": { apple: 1 },
     });
   });
 
-  it("rejects a button it does not know, so junk cannot fill the store", async () => {
-    const env = makeEnv();
+  it("loses nothing when clicks land together", async () => {
+    on("2027-01-17");
+    await Promise.all(Array.from({ length: 25 }, () => send("/click/google", "POST")));
 
-    expect((await send(env, "/click/nonsense", "POST")).status).toBe(404);
-    expect(await (await send(env, "/admin/clicks?key=secret")).json()).toEqual({});
+    expect(await totals()).toEqual({ "2027-01-17": { google: 25 } });
+  });
+
+  it("leaves out clicks on preview links, which share the live database", async () => {
+    const preview = "https://some-branch-tennis-slams-ics.example.workers.dev";
+
+    expect((await send("/click/apple", "POST", { origin: preview })).status).toBe(204);
+    expect(await totals()).toEqual({});
+  });
+
+  it("rejects a button it does not know, so junk cannot fill the table", async () => {
+    expect((await send("/click/nonsense", "POST")).status).toBe(404);
+    expect(await totals()).toEqual({});
   });
 
   it("does not count a GET, which is what a crawler or link preview sends", async () => {
-    const env = makeEnv();
-
-    expect((await send(env, "/click/apple")).status).toBe(404);
-    expect(await (await send(env, "/admin/clicks?key=secret")).json()).toEqual({});
+    expect((await send("/click/apple")).status).toBe(404);
+    expect(await totals()).toEqual({});
   });
 
   it("keeps the totals behind the admin token", async () => {
-    expect((await send(makeEnv(), "/admin/clicks")).status).toBe(403);
-    expect((await send(makeEnv(), "/admin/clicks?key=wrong")).status).toBe(403);
+    expect((await send("/admin/clicks")).status).toBe(403);
+    expect((await send("/admin/clicks?key=wrong")).status).toBe(403);
   });
 
   it("refuses the totals when no token is configured", async () => {
-    const env = { ...makeEnv(), REFRESH_TOKEN: undefined } as unknown as ReturnType<typeof makeEnv>;
+    const res = await send("/admin/clicks?key=undefined", "GET", { token: undefined });
 
-    expect((await send(env, "/admin/clicks?key=undefined")).status).toBe(403);
+    expect(res.status).toBe(403);
   });
 });

@@ -1,5 +1,5 @@
 import { Hono, type Context } from "hono";
-import { isClickButton } from "./clicks.js";
+import { clickTotals, countClick, isClickButton } from "./clicks.js";
 import { renderHomePage } from "./home.js";
 import { buildFaviconSvg } from "./icon.js";
 import { buildICS } from "./ics.js";
@@ -10,7 +10,7 @@ import { buildRobotsTxt, buildSitemap } from "./seo.js";
 import { SEED, type SlamEvent } from "./seed.js";
 import { refresh, type Env } from "./refresh.js";
 
-type Bindings = Env & { CLICKS: DurableObjectNamespace };
+type Bindings = Env & { CLICKS: D1Database };
 
 const app = new Hono<{ Bindings: Bindings }>();
 
@@ -118,22 +118,20 @@ function isAdmin(c: Context<{ Bindings: Bindings }>): boolean {
   return Boolean(token) && c.req.query("key") === token;
 }
 
-function clickCounter(env: Bindings): DurableObjectStub {
-  return env.CLICKS.get(env.CLICKS.idFromName("subscribe"));
-}
-
 // Sent by the page as a beacon when a subscribe button is used. The buttons are
 // plain links, so nothing here can get between a visitor and their calendar.
 app.post("/click/:button", async (c) => {
   const button = c.req.param("button");
   if (!isClickButton(button)) return c.notFound();
-  await clickCounter(c.env).fetch(`https://clicks/${button}`, { method: "POST" });
+  // Preview links write to the live database, so trying a branch out must not count.
+  const isPreview = new URL(c.req.url).hostname.endsWith(".workers.dev");
+  if (!isPreview) await countClick(c.env.CLICKS, button);
   return c.body(null, 204);
 });
 
 app.get("/admin/clicks", async (c) => {
   if (!isAdmin(c)) return c.text("forbidden", 403);
-  return c.json(await (await clickCounter(c.env).fetch("https://clicks/")).json());
+  return c.json(await clickTotals(c.env.CLICKS));
 });
 
 // Manual refresh kick — same code path as the weekly cron. Guarded by a secret
@@ -241,9 +239,6 @@ app.notFound((c) => {
     ...sharedHtmlHeaders(c),
   });
 });
-
-// Cloudflare looks for the Durable Object class on the Worker's own exports.
-export { ClickCounter } from "./clicks.js";
 
 export default {
   fetch: app.fetch,

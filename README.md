@@ -119,6 +119,18 @@ npx wrangler secret put REFRESH_TOKEN   # required for /admin/refresh and /admin
 npx wrangler secret put ALERT_WEBHOOK   # optional alerting
 ```
 
+### Click counts
+
+The totals live in a D1 database that has to exist before the first deploy:
+
+```bash
+npx wrangler d1 create tennis-clicks    # put the ID it prints in wrangler.jsonc
+npx wrangler d1 execute tennis-clicks --remote --file schema.sql
+```
+
+For local clicks, run the second command once with `--local`. Clicks on
+`workers.dev`, which includes preview links, aren't counted.
+
 ## Layout
 
 ```
@@ -135,7 +147,7 @@ src/
   slams.ts    # presentation metadata and date formatting
   html.ts     # escapeHtml
   subscribe.ts # per-app subscribe links, copy buttons, click beacon
-  clicks.ts   # ClickCounter Durable Object: daily totals per button
+  clicks.ts   # daily click totals per button, in D1 (table in schema.sql)
   consent.ts  # Google Analytics opt-in prompt
   privacy.ts  # privacy page
 test/         # unit tests; test/browser.ts runs rendered pages in happy-dom

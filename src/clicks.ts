@@ -1,8 +1,6 @@
 export const CLICK_BUTTONS = ["apple", "google", "outlook", "copy"] as const;
 export type ClickButton = (typeof CLICK_BUTTONS)[number];
 
-type DayCounts = Partial<Record<ClickButton, number>>;
-
 export const isClickButton = (value: string): value is ClickButton =>
   (CLICK_BUTTONS as readonly string[]).includes(value);
 
@@ -10,23 +8,29 @@ export const isClickButton = (value: string): value is ClickButton =>
  * Daily totals per subscribe button, and nothing else: no IP, no user agent, no
  * cookie. That is what lets it run without asking for consent.
  *
- * A Durable Object rather than KV because KV has no atomic increment, so two
- * clicks landing together would overwrite each other. Here the runtime holds back
- * other requests while a storage call is pending, which makes get-then-put safe.
+ * D1 rather than KV because KV has no atomic increment, so two clicks landing
+ * together would overwrite each other. A Durable Object could count too, but
+ * Cloudflare gives Workers that have one no preview links and won't roll back past
+ * the release that adds it.
  */
-export class ClickCounter {
-  constructor(private state: DurableObjectState) {}
+export async function countClick(db: D1Database, button: ClickButton): Promise<void> {
+  const day = new Date().toISOString().slice(0, 10);
+  await db
+    .prepare(
+      `INSERT INTO clicks (day, button, count) VALUES (?, ?, 1)
+       ON CONFLICT (day, button) DO UPDATE SET count = count + 1`,
+    )
+    .bind(day, button)
+    .run();
+}
 
-  async fetch(request: Request): Promise<Response> {
-    const { storage } = this.state;
-    if (request.method !== "POST") {
-      return Response.json(Object.fromEntries(await storage.list<DayCounts>()));
-    }
+/** `{ "2027-01-17": { apple: 2, google: 1 } }`, oldest day first. */
+export async function clickTotals(db: D1Database): Promise<Record<string, Record<string, number>>> {
+  const { results } = await db
+    .prepare("SELECT day, button, count FROM clicks ORDER BY day")
+    .all<{ day: string; button: string; count: number }>();
 
-    const button = new URL(request.url).pathname.slice(1) as ClickButton;
-    const day = new Date().toISOString().slice(0, 10);
-    const counts = (await storage.get<DayCounts>(day)) ?? {};
-    await storage.put(day, { ...counts, [button]: (counts[button] ?? 0) + 1 });
-    return new Response(null, { status: 204 });
-  }
+  const totals: Record<string, Record<string, number>> = {};
+  for (const { day, button, count } of results) (totals[day] ??= {})[button] = count;
+  return totals;
 }
