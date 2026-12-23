@@ -106,6 +106,10 @@ describe("analytics consent", () => {
     expect(googleLoaded(page)).toBe(0);
   });
 
+  it("does not promise no tracking on a page that offers analytics", () => {
+    expect(visit().document.body.textContent).not.toMatch(/no tracking/i);
+  });
+
   it("covers every page, not only the homepage", () => {
     const page = openPage(renderBlogIndex(ORIGIN), `${ORIGIN}/blog`);
 

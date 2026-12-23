@@ -206,7 +206,7 @@ export function renderHomePage(
           <li><span class="trust-list__icon" aria-hidden="true">7D</span><div><h3>Checked every week</h3><p>Published tournament date ranges are refreshed on a weekly schedule, with daily refresh hints sent to calendar apps.</p></div></li>
           <li><span class="trust-list__icon" aria-hidden="true">✓</span><div><h3>Dates are sanity-checked</h3><p>Each update must fit the expected season window and tournament length before it can replace known-good data.</p></div></li>
           <li><span class="trust-list__icon" aria-hidden="true">LKG</span><div><h3>Safe when sources wobble</h3><p>If a refresh fails, the feed keeps serving its last-known-good dates instead of publishing gaps or nonsense.</p></div></li>
-          <li><span class="trust-list__icon" aria-hidden="true">0</span><div><h3>No account, no tracking</h3><p>There is no signup and no personal calendar access. Your app simply reads the same public feed as everyone else.</p></div></li>
+          <li><span class="trust-list__icon" aria-hidden="true">0</span><div><h3>No account needed</h3><p>There is no signup and no personal calendar access. Your app simply reads the same public feed as everyone else.</p></div></li>
         </ul>
       </div>
     </section>
