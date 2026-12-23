@@ -40,7 +40,7 @@ ${renderSiteNav()}
         <p>You can change your mind whenever you like with <strong>Cookie settings</strong> at the bottom of any page. Rejecting there also deletes the Google Analytics cookies.</p>
 
         <h2>Cloudflare</h2>
-        <p>Cloudflare hosts the site and the calendar feed. It processes each request, including your IP address, to deliver the page and keep the site secure. Cloudflare Web Analytics also counts page views and measures how fast pages load. It doesn't use cookies.</p>
+        <p>Cloudflare hosts the site and the calendar feed. It processes each request, including your IP address, to deliver the page and keep the site secure. It also keeps request logs for up to a week, which are there for fixing problems. Cloudflare Web Analytics also counts page views and measures how fast pages load. It doesn't use cookies.</p>
 
         <h2>Subscribe buttons</h2>
         <p>The site keeps a daily total of how many times each subscribe button is pressed. It's a number per button. Nothing about you is stored with it.</p>

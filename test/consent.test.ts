@@ -9,14 +9,26 @@ const DAY = 86_400_000;
 
 type Page = ReturnType<typeof openPage>;
 
-const visit = (saved?: { choice: string; at: number }, url = `${ORIGIN}/`): Page => {
+const visit = (
+  saved?: { choice: string; at: number },
+  url = `${ORIGIN}/`,
+  cookies: string[] = [],
+): Page => {
   const html = renderHomePage(ORIGIN);
-  // The saved choice has to exist before the page's scripts run, as on a return visit.
-  const seed = saved
-    ? `<script>localStorage.setItem("analytics-consent", '${JSON.stringify(saved)}')</script>`
-    : "";
-  return openPage(html.replace("<head>", `<head>${seed}`), url);
+  // Anything left from an earlier visit has to exist before the page's scripts run.
+  const seed = [
+    ...(saved ? [`localStorage.setItem("analytics-consent", '${JSON.stringify(saved)}');`] : []),
+    ...cookies.map((cookie) => `document.cookie = "${cookie}";`),
+  ].join("");
+  return openPage(html.replace("<head>", `<head><script>${seed}</script>`), url);
 };
+
+const GA_COOKIES = [
+  "_ga=GA1.1.1; path=/; domain=grandslamcalendar.com",
+  "_ga_715P6L1NGX=GS2.1; path=/; domain=grandslamcalendar.com",
+];
+const googleDisabled = ({ window }: Page) =>
+  (window as unknown as Record<string, unknown>)["ga-disable-G-715P6L1NGX"];
 
 const googleLoaded = ({ document }: Page) =>
   document.querySelectorAll('script[src*="googletagmanager.com"]').length;
@@ -77,8 +89,7 @@ describe("analytics consent", () => {
 
   it("lets someone change their mind, and clears Google's cookies when they do", () => {
     const page = visit({ choice: "granted", at: Date.now() });
-    page.document.cookie = "_ga=GA1.1.1; path=/; domain=grandslamcalendar.com";
-    page.document.cookie = "_ga_715P6L1NGX=GS2.1; path=/; domain=grandslamcalendar.com";
+    for (const cookie of GA_COOKIES) page.document.cookie = cookie;
     page.document.cookie = "unrelated=1; path=/";
 
     press(page, "[data-consent-open]");
@@ -87,6 +98,44 @@ describe("analytics consent", () => {
     press(page, '[data-consent="denied"]');
     expect(savedChoice(page)).toBe("denied");
     expect(page.document.cookie).toBe("unrelated=1");
+  });
+
+  it.each(["storage", "pageshow"])(
+    "stops analytics already running here when it was rejected elsewhere (%s)",
+    (event) => {
+      // "storage" is another tab rejecting. "pageshow" is Back restoring this page after a reject.
+      const page = visit({ choice: "granted", at: Date.now() });
+      for (const cookie of GA_COOKIES) page.document.cookie = cookie;
+      expect(googleDisabled(page)).toBe(false);
+
+      page.window.localStorage.setItem(
+        "analytics-consent",
+        JSON.stringify({ choice: "denied", at: Date.now() }),
+      );
+      page.window.dispatchEvent(new page.window.Event(event));
+
+      expect(googleDisabled(page)).toBe(true);
+      expect(page.document.cookie).toBe("");
+    },
+  );
+
+  it("clears Google's cookies from before the prompt existed, unless accepted", () => {
+    const now = Date.now();
+
+    expect(visit(undefined, undefined, GA_COOKIES).document.cookie).toBe("");
+    expect(visit({ choice: "denied", at: now }, undefined, GA_COOKIES).document.cookie).toBe("");
+    expect(visit({ choice: "granted", at: now }, undefined, GA_COOKIES).document.cookie).toContain("_ga=");
+  });
+
+  it("keeps the advertising features off, as the privacy page says", () => {
+    const page = visit({ choice: "granted", at: Date.now() });
+    const calls = (page.window as unknown as { dataLayer: ArrayLike<unknown>[] }).dataLayer;
+    const config = calls.map((call) => Array.from(call)).find(([command]) => command === "config");
+
+    expect(config?.[2]).toEqual({
+      allow_google_signals: false,
+      allow_ad_personalization_signals: false,
+    });
   });
 
   it("makes rejecting exactly as easy as accepting", () => {
@@ -128,7 +177,7 @@ describe("the privacy page", () => {
     const text = openPage(await res.text(), `${ORIGIN}/privacy`).document.body.textContent;
 
     expect(res.status).toBe(200);
-    for (const term of ["Google Analytics", "_ga", "Cloudflare", "Cookie settings"]) {
+    for (const term of ["Google Analytics", "_ga", "Cloudflare", "request logs", "Cookie settings"]) {
       expect(text).toContain(term);
     }
   });

@@ -13,8 +13,8 @@ const textOf = (slug: string, now: string, events: SlamEvent[] = SEED) =>
     .document.querySelector("main")!
     .textContent.replace(/\s+/g, " ");
 
-function makeEnv(): Env {
-  const store = new Map<string, string>();
+function makeEnv(kv: Record<string, string> = {}): Env {
+  const store = new Map(Object.entries(kv));
   const SLAMS = {
     get: async (key: string) => store.get(key) ?? null,
     put: async (key: string, value: string) => {
@@ -24,8 +24,8 @@ function makeEnv(): Env {
   return { SLAMS, PUBLIC_ORIGIN: ORIGIN };
 }
 
-const fetchPath = (path: string) =>
-  worker.fetch(new Request(`${ORIGIN}${path}`), makeEnv(), {} as ExecutionContext);
+const fetchPath = (path: string, kv?: Record<string, string>) =>
+  worker.fetch(new Request(`${ORIGIN}${path}`), makeEnv(kv), {} as ExecutionContext);
 
 describe("post registry", () => {
   it("finds a post by slug and misses cleanly", () => {
@@ -122,6 +122,19 @@ describe("when-is-the-next-tennis-grand-slam", () => {
 
     expect(text).not.toContain("2027");
     expect(text).toContain("next season's dates");
+  });
+
+  it("does not skip a tournament whose dates have not arrived yet", () => {
+    const wimbledon = SEED.find((e) => e.key === "wimbledon")!;
+    const partial = [
+      ...SEED,
+      { ...wimbledon, start: "2028-07-03", endExclusive: "2028-07-17" },
+    ];
+
+    const afterTheSeason = textOf(slug, "2027-09-20", partial);
+    expect(afterTheSeason).toContain("next season's dates");
+    expect(afterTheSeason).not.toContain("2028");
+    expect(textOf(slug, "2027-09-05", partial)).not.toContain("The next one after that");
   });
 
   it("uses the live dates rather than the bundled ones", () => {
@@ -264,6 +277,26 @@ describe("routing", () => {
   });
 });
 
+describe("the guides on the live site", () => {
+  it.each(["when-is-the-next-tennis-grand-slam", "tennis-grand-slam-schedule"])(
+    "%s shows the dates in KV, not the bundled ones",
+    async (slug) => {
+      // Two years out, so the test does not depend on today's date.
+      const year = new Date().getUTCFullYear() + 2;
+      const events = [
+        { key: "ao", start: `${year}-01-19`, endExclusive: `${year}-02-03` },
+        { key: "rg", start: `${year}-05-25`, endExclusive: `${year}-06-09` },
+        { key: "wimbledon", start: `${year}-06-30`, endExclusive: `${year}-07-14` },
+        { key: "usopen", start: `${year}-08-31`, endExclusive: `${year}-09-15` },
+      ].map((dates) => ({ ...SEED.find((e) => e.key === dates.key)!, ...dates }));
+
+      const res = await fetchPath(`/blog/${slug}`, { "feed:events": JSON.stringify(events) });
+
+      expect(await res.text()).toContain(`19 January to 2 February ${year}`);
+    },
+  );
+});
+
 describe("sitemap", () => {
   it("enumerates the homepage, the blog index and every post", async () => {
     const xml = await (await fetchPath("/sitemap.xml")).text();
@@ -273,14 +306,21 @@ describe("sitemap", () => {
     for (const p of POSTS) {
       expect(xml).toContain(`<loc>${ORIGIN}/blog/${p.slug}</loc>`);
     }
-    expect((xml.match(/<url>/g) ?? []).length).toBe(2 + POSTS.length);
+    expect(xml).toContain(`<loc>${ORIGIN}/privacy</loc>`);
+    expect((xml.match(/<url>/g) ?? []).length).toBe(3 + POSTS.length);
   });
 
-  it("gives posts a lastmod but not the homepage", async () => {
+  it("gives a lastmod to posts that only change by hand", async () => {
     const xml = await (await fetchPath("/sitemap.xml")).text();
+    const lastmodOf = (path: string) =>
+      xml.match(new RegExp(`<loc>${ORIGIN}${path}</loc>\\s*<lastmod>(.*?)</lastmod>`))?.[1];
 
-    expect((xml.match(/<lastmod>/g) ?? []).length).toBe(POSTS.length);
-    expect(xml).toContain(`<lastmod>${post.published}</lastmod>`);
+    expect(lastmodOf(`/blog/${post.slug}`)).toBe(post.published);
+    expect(lastmodOf("/blog/what-is-a-calendar-grand-slam")).toBe("2026-12-23");
+    // These change with the feed, so any fixed date would soon be wrong.
+    expect(lastmodOf("/")).toBeUndefined();
+    expect(lastmodOf("/blog/when-is-the-next-tennis-grand-slam")).toBeUndefined();
+    expect(lastmodOf("/blog/tennis-grand-slam-schedule")).toBeUndefined();
   });
 });
 

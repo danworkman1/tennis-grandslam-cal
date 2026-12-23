@@ -81,15 +81,27 @@ describe.each([
 });
 
 describe("the homepage copy button", () => {
-  it("falls back to the manual setup panel when the clipboard is blocked", async () => {
+  it("hands over the manual setup URL, every time, when the clipboard is blocked", async () => {
     const { window, document } = openPage(renderHomePage(ORIGIN));
     Object.defineProperty(window.navigator, "clipboard", {
       value: { writeText: async () => Promise.reject(new Error("denied")) },
     });
 
-    (document.querySelector(".hero button[data-click='copy']") as unknown as { click(): void }).click();
-    await settle();
+    const field = document.querySelector("#subscribe .feed-url") as unknown as {
+      blur(): void;
+      selectionEnd: number;
+    };
+    const status = document.querySelector("#subscribe .copy-status")!;
 
-    expect(window.location.hash).toBe("#subscribe");
+    for (let press = 0; press < 2; press++) {
+      field.blur();
+      status.textContent = "";
+      (document.querySelector(".hero button[data-click='copy']") as unknown as { click(): void }).click();
+      await settle();
+
+      expect(document.activeElement).toBe(field);
+      expect(field.selectionEnd).toBe(FEED.length);
+      expect(status.textContent).toContain("Copy was blocked");
+    }
   });
 });

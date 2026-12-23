@@ -70,8 +70,8 @@ type DateRange = { start: string; endExclusive: string };
  * year-specific Wikipedia article yet published, no last-known-good in KV and no
  * seed, `mergeEvents` returns nothing for the year, the hard gate throws, and the
  * feed silently keeps serving the previous season's dates. That is the one failure
- * mode a set-and-forget calendar cannot have, so this table needs a year added well
- * before each January.
+ * mode a set-and-forget calendar cannot have, so this table needs a year added before
+ * each US Open ends. That is when the next-slam guide starts needing next year's dates.
  */
 const SEED_DATES: Record<number, Record<SlamKey, DateRange>> = {
   // Confirmed.

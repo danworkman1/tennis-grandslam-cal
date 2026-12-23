@@ -17,15 +17,21 @@ function makeCounter(): ClickCounter {
   return new ClickCounter({ storage } as unknown as DurableObjectState);
 }
 
-function makeEnv(counter = makeCounter()) {
+function makeEnv() {
+  // One counter per ID, as in production, so clicks and totals have to use the same one.
+  const counters = new Map<unknown, ClickCounter>();
+  const counterFor = (id: unknown) => {
+    if (!counters.has(id)) counters.set(id, makeCounter());
+    return counters.get(id)!;
+  };
   return {
     SLAMS: { get: async () => null, put: async () => {} } as unknown as KVNamespace,
     PUBLIC_ORIGIN: ORIGIN,
     REFRESH_TOKEN: "secret",
     CLICKS: {
       idFromName: (name: string) => name,
-      get: () => ({
-        fetch: (url: string, init?: RequestInit) => counter.fetch(new Request(url, init)),
+      get: (id: unknown) => ({
+        fetch: (url: string, init?: RequestInit) => counterFor(id).fetch(new Request(url, init)),
       }),
     } as unknown as DurableObjectNamespace,
   };

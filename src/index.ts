@@ -1,5 +1,5 @@
 import { Hono, type Context } from "hono";
-import { ClickCounter, isClickButton } from "./clicks.js";
+import { isClickButton } from "./clicks.js";
 import { renderHomePage } from "./home.js";
 import { buildFaviconSvg } from "./icon.js";
 import { buildICS } from "./ics.js";
@@ -9,8 +9,6 @@ import { renderPrivacyPage } from "./privacy.js";
 import { buildRobotsTxt, buildSitemap } from "./seo.js";
 import { SEED, type SlamEvent } from "./seed.js";
 import { refresh, type Env } from "./refresh.js";
-
-export { ClickCounter };
 
 type Bindings = Env & { CLICKS: DurableObjectNamespace };
 
@@ -155,14 +153,15 @@ app.get("/robots.txt", (c) => {
 });
 
 app.get("/sitemap.xml", (c) => {
-  // Every indexable HTML URL. Posts carry a hand-edited lastmod; the homepage and
-  // the blog index deliberately do not — see SitemapEntry.
+  // Every indexable HTML URL. Posts carry a hand-edited lastmod unless they update
+  // themselves; the other pages deliberately do not — see SitemapEntry.
   const entries = [
     { path: "/" },
     { path: "/blog" },
+    { path: "/privacy" },
     ...sortedPosts().map((post) => ({
       path: `/blog/${post.slug}`,
-      lastmod: post.updated ?? post.published,
+      lastmod: post.selfUpdating ? undefined : (post.updated ?? post.published),
     })),
   ];
   return c.body(buildSitemap(resolvePublicOrigin(c), entries), 200, {
@@ -242,6 +241,9 @@ app.notFound((c) => {
     ...sharedHtmlHeaders(c),
   });
 });
+
+// Cloudflare looks for the Durable Object class on the Worker's own exports.
+export { ClickCounter } from "./clicks.js";
 
 export default {
   fetch: app.fetch,

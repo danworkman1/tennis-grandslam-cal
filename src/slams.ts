@@ -1,4 +1,4 @@
-import { SEED, type SlamEvent, type SlamKey } from "./seed.js";
+import { SEED, SLAM_KEYS, eventId, idOf, yearOf, type SlamEvent, type SlamKey } from "./seed.js";
 
 const MONTHS = [
   "Jan",
@@ -118,14 +118,22 @@ export function seasonEvents(events: SlamEvent[], now: Date = new Date()): SlamE
   return pickSeason(events, now) ?? pickSeason(SEED, now) ?? SEED.slice(0, 4);
 }
 
-/** Tournaments still to finish, soonest first. The day of the final counts as still on. */
+/**
+ * Tournaments still to finish, soonest first. The day of the final counts as still on.
+ *
+ * Next year's dates arrive one tournament at a time, so a year only counts once all
+ * four are in. Otherwise the earliest one on file might not be the next one played.
+ */
 export function remainingEvents(events: SlamEvent[], now: Date = new Date()): SlamEvent[] {
   const today = now.toISOString().slice(0, 10);
-  const remaining = (from: SlamEvent[]) =>
-    (from as unknown[])
-      .filter(isDisplayableEvent)
+  const remaining = (from: SlamEvent[]) => {
+    const usable = (from as unknown[]).filter(isDisplayableEvent);
+    const ids = new Set(usable.map(idOf));
+    return usable
+      .filter((event) => SLAM_KEYS.every((key) => ids.has(eventId(key, yearOf(event)))))
       .filter((event) => event.endExclusive > today)
       .sort((a, b) => a.start.localeCompare(b.start));
+  };
 
   const live = remaining(events);
   return live.length > 0 ? live : remaining(SEED);

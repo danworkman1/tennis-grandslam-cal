@@ -85,7 +85,18 @@ export const CONSENT_SCRIPT = `  <script>
       });
 
       const choice = savedChoice();
-      if (choice === "granted") loadAnalytics();
-      else if (choice !== "denied") banner.hidden = false;
+      if (choice === "granted") {
+        loadAnalytics();
+      } else {
+        // Analytics ran without asking before this prompt existed, so clear what it left.
+        stopAnalytics();
+        if (choice !== "denied") banner.hidden = false;
+      }
+
+      // A page that was already running analytics has to notice a "no" given in another
+      // tab, or given on a later page before the Back button brought this one back.
+      const stopIfRejected = () => { if (savedChoice() === "denied") stopAnalytics(); };
+      window.addEventListener("storage", stopIfRejected);
+      window.addEventListener("pageshow", stopIfRejected);
     })();
   </script>`;

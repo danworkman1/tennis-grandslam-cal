@@ -43,6 +43,8 @@ export type BlogPost = {
   /** "YYYY-MM-DD". Hand-edited; also feeds the sitemap's lastmod. */
   published: string;
   updated?: string;
+  /** Shows live dates, so it changes without an edit and gets no lastmod. */
+  selfUpdating?: true;
   body: (ctx: PostContext) => string;
 };
 
@@ -159,6 +161,7 @@ const NEXT_SLAM_POST: BlogPost = {
     "The next tennis Grand Slam, when it starts and finishes and where it's played. The dates on this page update themselves after every final.",
   lede: "When a tournament finishes, this page moves on to the next one by itself.",
   published: "2026-12-23",
+  selfUpdating: true,
   body: ({ httpsFeedUrl, events, now }) => {
     const remaining = remainingEvents(events, now);
     return `        <p>${nextSlamAnswer(remaining, now)}</p>
@@ -192,6 +195,7 @@ const SCHEDULE_POST: BlogPost = {
     "The tennis Grand Slam schedule in order, from the Australian Open to the US Open. Dates, host cities, surfaces and how long you wait between each one.",
   lede: "The season runs from January to September. Here's what's on when and how it fits together.",
   published: "2026-12-23",
+  selfUpdating: true,
   body: ({ httpsFeedUrl, events, now }) => {
     const season = seasonEvents(events, now) as [SlamEvent, SlamEvent, SlamEvent, SlamEvent];
     const [ao, rg, wimbledon, usopen] = season;

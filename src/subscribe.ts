@@ -34,8 +34,8 @@ export const GOOGLE_NOTE =
  * only the button's name (see clicks.ts).
  *
  * Each copy button talks to the status line and field in its own `[data-copy-scope]`,
- * so a page can carry several. A scope with no field sends people to the manual setup
- * panel when the clipboard is blocked.
+ * so a page can carry several. The homepage hero has no field, so when the clipboard is
+ * blocked it hands over to the manual setup panel's.
  */
 export const SUBSCRIBE_SCRIPT = `  <script>
     (() => {
@@ -52,7 +52,6 @@ export const SUBSCRIBE_SCRIPT = `  <script>
       document.querySelectorAll("[data-copy-url]").forEach((button) => {
         const scope = button.closest("[data-copy-scope]");
         const status = scope.querySelector(".copy-status");
-        const field = scope.querySelector(".feed-url");
         const label = button.querySelector("span");
 
         button.addEventListener("click", async () => {
@@ -62,12 +61,14 @@ export const SUBSCRIBE_SCRIPT = `  <script>
             status.textContent = "Calendar URL copied. Paste it into your calendar app.";
             window.setTimeout(() => { label.textContent = "Copy URL"; }, 2200);
           } catch {
-            if (!field) {
-              location.hash = "subscribe";
-              return;
-            }
-            status.textContent = "Copy was blocked. Select the URL above and copy it manually.";
-            field.focus();
+            const manual = scope.querySelector(".feed-url")
+              ? scope
+              : document.querySelector("#subscribe [data-copy-scope]");
+            const field = manual.querySelector(".feed-url");
+            manual.querySelector(".copy-status").textContent =
+              "Copy was blocked. Select the URL above and copy it manually.";
+            field.scrollIntoView({ block: "center" });
+            field.focus({ preventScroll: true });
             field.select();
           }
         });
