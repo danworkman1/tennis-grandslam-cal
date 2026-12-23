@@ -208,6 +208,9 @@ app.notFound((c) => {
   });
 });
 
+// Cloudflare looks for the Durable Object class on the Worker's own exports.
+export { ClickCounter } from "./clicks.js";
+
 export default {
   fetch: app.fetch,
   async scheduled(_controller: ScheduledController, env: Env, ctx: ExecutionContext) {
