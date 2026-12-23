@@ -6,10 +6,12 @@ import worker from "../src/index.js";
 const ORIGIN = "https://grandslamcalendar.com";
 
 // A real local D1 rather than a fake, because the counting happens in the SQL.
+// `remoteBindings: false` matters: these tests empty the table, so they must never
+// reach the live database, even if the binding is later marked `"remote": true`.
 let proxy: Awaited<ReturnType<typeof getPlatformProxy<{ CLICKS: D1Database }>>>;
 
 beforeAll(async () => {
-  proxy = await getPlatformProxy({ persist: false });
+  proxy = await getPlatformProxy({ persist: false, remoteBindings: false });
   await proxy.env.CLICKS.prepare(readFileSync("schema.sql", "utf8")).run();
 }, 30_000);
 
@@ -23,10 +25,10 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
-const send = (path: string, method = "GET", { origin = ORIGIN, token = "secret" as string | undefined } = {}) =>
+const send = (path: string, method = "GET", { origin = ORIGIN, token = "secret" as string | null } = {}) =>
   worker.fetch(
     new Request(`${origin}${path}`, { method }),
-    { SLAMS: { get: async () => null }, PUBLIC_ORIGIN: ORIGIN, REFRESH_TOKEN: token, CLICKS: proxy.env.CLICKS } as never,
+    { SLAMS: { get: async () => null }, PUBLIC_ORIGIN: ORIGIN, REFRESH_TOKEN: token ?? undefined, CLICKS: proxy.env.CLICKS } as never,
     {} as ExecutionContext,
   );
 const totals = async () => (await send("/admin/clicks?key=secret")).json();
@@ -77,8 +79,8 @@ describe("click counting", () => {
   });
 
   it("refuses the totals when no token is configured", async () => {
-    const res = await send("/admin/clicks?key=undefined", "GET", { token: undefined });
-
-    expect(res.status).toBe(403);
+    for (const path of ["/admin/clicks", "/admin/clicks?key=undefined"]) {
+      expect((await send(path, "GET", { token: null })).status).toBe(403);
+    }
   });
 });

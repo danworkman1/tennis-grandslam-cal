@@ -124,8 +124,9 @@ app.post("/click/:button", async (c) => {
   const button = c.req.param("button");
   if (!isClickButton(button)) return c.notFound();
   // Preview links write to the live database, so trying a branch out must not count.
-  const isPreview = new URL(c.req.url).hostname.endsWith(".workers.dev");
-  if (!isPreview) await countClick(c.env.CLICKS, button);
+  // The old production address is on workers.dev too, so its clicks are skipped as well.
+  const onWorkersDev = new URL(c.req.url).hostname.endsWith(".workers.dev");
+  if (!onWorkersDev) await countClick(c.env.CLICKS, button);
   return c.body(null, 204);
 });
 

@@ -121,15 +121,24 @@ npx wrangler secret put ALERT_WEBHOOK   # optional alerting
 
 ### Click counts
 
-The totals live in a D1 database that has to exist before the first deploy:
+The totals live in a D1 database. Set it up before the first deploy:
 
 ```bash
-npx wrangler d1 create tennis-clicks    # put the ID it prints in wrangler.jsonc
+# 1. Create it, then replace the ID in wrangler.jsonc with the one this prints.
+npx wrangler d1 create tennis-clicks --update-config=false
+
+# 2. Create the table. This reads the ID from wrangler.jsonc, so do step 1 first.
 npx wrangler d1 execute tennis-clicks --remote --file schema.sql
+
+# 3. Check it. No rows is right. "no such table" means step 2 didn't work.
+npx wrangler d1 execute tennis-clicks --remote --command "SELECT * FROM clicks"
 ```
 
-For local clicks, run the second command once with `--local`. Clicks on
-`workers.dev`, which includes preview links, aren't counted.
+Don't skip step 3. A build passes without the table, but every click is then lost
+and nothing on the site shows it.
+
+For local clicks, run step 2 with `--local` instead of `--remote`. Clicks on
+`workers.dev` aren't counted, which covers preview links and the old site address.
 
 ## Layout
 

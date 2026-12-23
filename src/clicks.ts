@@ -9,9 +9,9 @@ export const isClickButton = (value: string): value is ClickButton =>
  * cookie. That is what lets it run without asking for consent.
  *
  * D1 rather than KV because KV has no atomic increment, so two clicks landing
- * together would overwrite each other. A Durable Object could count too, but
- * Cloudflare gives Workers that have one no preview links and won't roll back past
- * the release that adds it.
+ * together would overwrite each other. A Durable Object could count too, but it would
+ * cost this project the preview links Cloudflare puts on each PR, and Cloudflare won't
+ * roll back past the release that adds one.
  */
 export async function countClick(db: D1Database, button: ClickButton): Promise<void> {
   const day = new Date().toISOString().slice(0, 10);
