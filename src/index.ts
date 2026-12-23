@@ -82,6 +82,17 @@ function sharedHtmlHeaders(c: Context<{ Bindings: Bindings }>): Record<string, s
   };
 }
 
+/** The dates pages display: what the last refresh stored, else the bundled season. */
+async function liveEvents(env: Env): Promise<SlamEvent[]> {
+  try {
+    const parsed = JSON.parse((await env.SLAMS.get("feed:events")) ?? "[]") as SlamEvent[];
+    if (Array.isArray(parsed) && parsed.length > 0) return parsed;
+  } catch {
+    // KV down or a malformed value must never stop a page rendering.
+  }
+  return SEED;
+}
+
 app.get("/slams.ics", async (c) => {
   let ics = await c.env.SLAMS.get("feed:ics");
   if (!ics) ics = await buildICS(SEED, c.env.SLAMS); // cold-start: render bundled seed
@@ -178,10 +189,10 @@ app.get("/blog", (c) => {
   });
 });
 
-app.get("/blog/:slug", (c) => {
+app.get("/blog/:slug", async (c) => {
   const post = findPost(c.req.param("slug"));
   if (!post) return c.notFound(); // delegates to the app-level handler below
-  return c.html(renderBlogPost(resolvePublicOrigin(c), post), 200, {
+  return c.html(renderBlogPost(resolvePublicOrigin(c), post, await liveEvents(c.env)), 200, {
     "Cache-Control": "public, max-age=3600",
     ...sharedHtmlHeaders(c),
   });
@@ -195,27 +206,16 @@ app.get("/privacy", (c) => {
 });
 
 app.get("/", async (c) => {
-  let eventsRaw: string | null = null;
+  const events = await liveEvents(c.env);
   let lastSuccess: string | null = null;
   let failCountRaw: string | null = null;
   try {
-    [eventsRaw, lastSuccess, failCountRaw] = await Promise.all([
-      c.env.SLAMS.get("feed:events"),
+    [lastSuccess, failCountRaw] = await Promise.all([
       c.env.SLAMS.get("meta:last_success"),
       c.env.SLAMS.get("meta:fail_count"),
     ]);
   } catch {
     // The public page can still render its bundled season if KV is unavailable.
-  }
-
-  let events: SlamEvent[] = SEED;
-  if (eventsRaw) {
-    try {
-      const parsed = JSON.parse(eventsRaw) as SlamEvent[];
-      if (Array.isArray(parsed) && parsed.length > 0) events = parsed;
-    } catch {
-      // A malformed preview must never stop the landing page using bundled dates.
-    }
   }
 
   const failCount = parseInt(failCountRaw ?? "0", 10);

@@ -67,7 +67,7 @@ export function renderFooter(feedUrl: string): string {
           </a>
         </div>
       </div>
-      <nav class="footer__links" aria-label="Footer navigation"><a href="${feedUrl}">Raw .ics feed</a><a href="/health">Feed status</a><a href="/privacy">Privacy</a><button type="button" data-consent-open>Cookie settings</button><a href="#main">Back to top</a></nav>
+      <nav class="footer__links" aria-label="Footer navigation"><a href="/blog">Guides</a><a href="${feedUrl}">Raw .ics feed</a><a href="/health">Feed status</a><a href="/privacy">Privacy</a><button type="button" data-consent-open>Cookie settings</button><a href="#main">Back to top</a></nav>
     </div>
   </footer>`;
 }
@@ -794,6 +794,10 @@ ${renderHead(head)}
       border-left: 3px solid var(--ball);
       color: var(--muted);
     }
+    .prose .table-scroll { overflow-x: auto; }
+    .prose table { width: 100%; border-collapse: collapse; font-size: 0.95rem; text-align: left; }
+    .prose th, .prose td { padding: 0.7rem 1rem 0.7rem 0; border-bottom: 1px solid var(--line); vertical-align: top; }
+    .prose thead th { color: var(--muted); font-size: 0.78rem; }
     .prose hr { margin-block: 2.5rem; border: 0; border-top: 1px solid var(--line); }
     .prose img { max-width: 100%; height: auto; border-radius: 12px; }
 

@@ -117,3 +117,33 @@ export function seasonEvents(events: SlamEvent[], now: Date = new Date()): SlamE
   // seed exists to serve.
   return pickSeason(events, now) ?? pickSeason(SEED, now) ?? SEED.slice(0, 4);
 }
+
+/** Tournaments still to finish, soonest first. The day of the final counts as still on. */
+export function remainingEvents(events: SlamEvent[], now: Date = new Date()): SlamEvent[] {
+  const today = now.toISOString().slice(0, 10);
+  const remaining = (from: SlamEvent[]) =>
+    (from as unknown[])
+      .filter(isDisplayableEvent)
+      .filter((event) => event.endExclusive > today)
+      .sort((a, b) => a.start.localeCompare(b.start));
+
+  const live = remaining(events);
+  return live.length > 0 ? live : remaining(SEED);
+}
+
+/** "17 January 2027" */
+export function longDate(iso: string): string {
+  const parsed = new Date(`${iso}T00:00:00Z`);
+  if (Number.isNaN(parsed.getTime())) return iso;
+  return new Intl.DateTimeFormat("en-GB", {
+    day: "numeric",
+    month: "long",
+    year: "numeric",
+    timeZone: "UTC",
+  }).format(parsed);
+}
+
+/** "17 January to 31 January 2027" */
+export function longRange(event: SlamEvent): string {
+  return `${longDate(event.start).replace(/ \d{4}$/, "")} to ${longDate(inclusiveEnd(event.endExclusive))}`;
+}

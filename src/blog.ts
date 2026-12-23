@@ -1,5 +1,14 @@
 import { escapeHtml } from "./html.js";
 import { renderPage, renderSiteNav, renderSubscribeCta } from "./layout.js";
+import { SEED, type SlamEvent, type SlamKey } from "./seed.js";
+import {
+  inclusiveEnd,
+  longDate,
+  longRange,
+  remainingEvents,
+  seasonEvents,
+  SLAM_DETAILS,
+} from "./slams.js";
 import { SUBSCRIBE_SCRIPT } from "./subscribe.js";
 
 /**
@@ -19,6 +28,9 @@ import { SUBSCRIBE_SCRIPT } from "./subscribe.js";
 export type PostContext = {
   httpsFeedUrl: string;
   webcalFeedUrl: string;
+  /** Live dates, so a post can quote them without going stale. */
+  events: SlamEvent[];
+  now: Date;
 };
 
 export type BlogPost = {
@@ -98,7 +110,175 @@ ${renderSubscribeCta({
 })}`,
 };
 
-export const POSTS: BlogPost[] = [SUBSCRIBE_POST];
+/** How each major reads mid-sentence. Both French names, because people search for both. */
+const IN_PROSE: Record<SlamKey, string> = {
+  ao: "the Australian Open",
+  rg: "Roland-Garros (the French Open)",
+  wimbledon: "Wimbledon",
+  usopen: "the US Open",
+};
+
+const capitalise = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
+
+function renderDatesTable(events: SlamEvent[]): string {
+  const rows = events
+    .map((event) => {
+      const { shortName, city, surface } = SLAM_DETAILS[event.key];
+      return `            <tr><th scope="row">${shortName}</th><td>${longRange(event)}</td><td>${city}</td><td>${surface}</td></tr>`;
+    })
+    .join("\n");
+  return `        <div class="table-scroll">
+          <table>
+            <thead><tr><th scope="col">Tournament</th><th scope="col">Main draw</th><th scope="col">City</th><th scope="col">Surface</th></tr></thead>
+            <tbody>
+${rows}
+            </tbody>
+          </table>
+        </div>`;
+}
+
+function nextSlamAnswer([next, after]: SlamEvent[], now: Date): string {
+  if (!next) {
+    return "The season is over and next season's dates aren't in yet. They'll show up here as soon as they are.";
+  }
+  const name = IN_PROSE[next.key];
+  const { city } = SLAM_DETAILS[next.key];
+  if (next.start > now.toISOString().slice(0, 10)) {
+    return `The next tennis Grand Slam is <strong>${name}</strong> in ${city}. The main draw runs from <strong>${longRange(next)}</strong>.`;
+  }
+  const onNow = `<strong>${capitalise(name)}</strong> is on right now and finishes on ${longDate(inclusiveEnd(next.endExclusive))}.`;
+  return after
+    ? `${onNow} The next one after that is ${IN_PROSE[after.key]} in ${SLAM_DETAILS[after.key].city}, from ${longRange(after)}.`
+    : onNow;
+}
+
+const NEXT_SLAM_POST: BlogPost = {
+  slug: "when-is-the-next-tennis-grand-slam",
+  title: "When is the next tennis Grand Slam?",
+  description:
+    "The next tennis Grand Slam, when it starts and finishes and where it's played. The dates on this page update themselves after every final.",
+  lede: "When a tournament finishes, this page moves on to the next one by itself.",
+  published: "2026-12-23",
+  body: ({ httpsFeedUrl, events, now }) => {
+    const remaining = remainingEvents(events, now);
+    return `        <p>${nextSlamAnswer(remaining, now)}</p>
+
+${remaining.length > 0 ? `        <h2>Upcoming Grand Slams</h2>\n\n${renderDatesTable(remaining.slice(0, 4))}\n` : ""}
+        <p>For how the season fits together, have a look at the <a href="/blog/tennis-grand-slam-schedule">full Grand Slam schedule</a>.</p>
+
+        <h2>Why some sites show an earlier start</h2>
+
+        <p>The dates here are for the main draw, which is when the big names start playing. Qualifying happens the week before and some sites count it.</p>
+
+        <p>The Australian Open is a good example. Its opening week is qualifying and exhibition matches, so you'll often see it listed about six days before the main draw begins.</p>
+
+${renderSubscribeCta({
+  httpsFeedUrl,
+  heading: "Save yourself looking it up",
+  blurb: "Subscribe once and the next Grand Slam is already in your calendar, along with the ones after it. Nothing to sign up for.",
+})}`;
+  },
+};
+
+/** Whole weeks between one final and the next first ball. */
+function weeksBetween(earlier: SlamEvent, later: SlamEvent): number {
+  return Math.round((Date.parse(later.start) - Date.parse(earlier.endExclusive)) / (7 * 86_400_000));
+}
+
+const SCHEDULE_POST: BlogPost = {
+  slug: "tennis-grand-slam-schedule",
+  title: "Tennis Grand Slam schedule: the four majors in order",
+  description:
+    "The tennis Grand Slam schedule in order, from the Australian Open to the US Open. Dates, host cities, surfaces and how long you wait between each one.",
+  lede: "The season runs from January to September. Here's what's on when and how it fits together.",
+  published: "2026-12-23",
+  body: ({ httpsFeedUrl, events, now }) => {
+    const season = seasonEvents(events, now) as [SlamEvent, SlamEvent, SlamEvent, SlamEvent];
+    const [ao, rg, wimbledon, usopen] = season;
+    return `        <p>There are four Grand Slams a year. People also call them the majors and they're the same four tournaments.</p>
+
+        <h2>The ${ao.start.slice(0, 4)} Grand Slam schedule</h2>
+
+${renderDatesTable(season)}
+
+        <p>These are main draw dates. Qualifying starts the week before each one.</p>
+
+        <p>Just want the next one? Here's <a href="/blog/when-is-the-next-tennis-grand-slam">when the next Grand Slam starts</a>.</p>
+
+        <h2>How long you wait between each one</h2>
+
+        <p>The big gap comes early. Once the Australian Open final is done it's about ${weeksBetween(ao, rg)} weeks until Roland-Garros.</p>
+
+        <p>Then it gets busy. Wimbledon starts about ${weeksBetween(rg, wimbledon)} weeks after the Roland-Garros final, which is all the time players get to swap clay for grass. The US Open follows about ${weeksBetween(wimbledon, usopen)} weeks after Wimbledon finishes.</p>
+
+        <h2>What day each one starts</h2>
+
+        <p>Three of the four start on a Sunday and run for 15 days. Roland-Garros went first in 2006. The Australian Open followed in 2024 and the US Open made the switch in 2025.</p>
+
+        <p>Wimbledon is the holdout. It still starts on a Monday and runs for 14 days.</p>
+
+        <h2>Why the dates change every year</h2>
+
+        <p>Each tournament sticks to roughly the same week of the year, so the actual dates slide by a day or so each season. They're set well ahead. The 2027 dates were on the ATP Tour calendar by January 2026.</p>
+
+${renderSubscribeCta({
+  httpsFeedUrl,
+  heading: "Put the whole schedule in your calendar",
+  blurb: "All four majors, every season, in the calendar you already use. If a date moves, it moves in your calendar too.",
+})}`;
+  },
+};
+
+const CALENDAR_SLAM_POST: BlogPost = {
+  slug: "what-is-a-calendar-grand-slam",
+  title: "What is a calendar Grand Slam in tennis?",
+  description:
+    "A calendar Grand Slam means winning all four tennis majors in one year. Here's who has done it in singles and how it differs from a career Grand Slam.",
+  lede: "It's one of the hardest things to do in tennis. Only five players have managed it in the main singles draws.",
+  published: "2026-12-23",
+  body: ({ httpsFeedUrl }) => `        <p>A calendar Grand Slam is winning all four majors in the same calendar year. That's the Australian Open, Roland-Garros, Wimbledon and the US Open, all in one season.</p>
+
+        <p>After the tournament dates instead? They're in the <a href="/blog/tennis-grand-slam-schedule">Grand Slam schedule</a>.</p>
+
+        <h2>Who has won one</h2>
+
+        <ul>
+          <li>Don Budge in 1938</li>
+          <li>Maureen Connolly in 1953</li>
+          <li>Rod Laver in 1962 and again in 1969</li>
+          <li>Margaret Court in 1970</li>
+          <li>Steffi Graf in 1988</li>
+        </ul>
+
+        <p>Laver is the only one to do it twice. Graf won Olympic gold in the same year as well, which is known as a Golden Slam.</p>
+
+        <p>In wheelchair singles, Diede de Groot and Dylan Alcott both completed a Golden Slam in 2021.</p>
+
+        <h2>Calendar Grand Slam or career Grand Slam?</h2>
+
+        <p>A career Grand Slam is winning each of the four at least once, in any year. It's still a huge achievement and a lot more players have one.</p>
+
+        <p>There's also a version in between, where a player holds all four titles at once but across two seasons. Novak Djokovic did that from Wimbledon in 2015 to Roland-Garros in 2016.</p>
+
+        <h2>Why it almost never happens</h2>
+
+        <p>You have to win 28 matches in a row at the majors, on hard court, clay and grass, between January and September. One bad day ends it.</p>
+
+        <p>Djokovic got within one match in 2021. He won the first three majors and then lost the US Open final.</p>
+
+${renderSubscribeCta({
+  httpsFeedUrl,
+  heading: "Watch the next attempt",
+  blurb: "It starts again every January. Subscribe and all four majors turn up in your calendar.",
+})}`,
+};
+
+export const POSTS: BlogPost[] = [
+  SUBSCRIBE_POST,
+  NEXT_SLAM_POST,
+  SCHEDULE_POST,
+  CALENDAR_SLAM_POST,
+];
 
 export function findPost(slug: string): BlogPost | undefined {
   return POSTS.find((post) => post.slug === slug);
@@ -109,7 +289,7 @@ export function sortedPosts(): BlogPost[] {
   return [...POSTS].sort((a, b) => b.published.localeCompare(a.published));
 }
 
-function feedUrls(origin: string): PostContext & { baseUrl: string } {
+function feedUrls(origin: string) {
   const baseUrl = origin.replace(/\/+$/, "");
   const httpsFeedUrl = `${baseUrl}/slams.ics`;
   return {
@@ -119,18 +299,12 @@ function feedUrls(origin: string): PostContext & { baseUrl: string } {
   };
 }
 
-function longDate(iso: string): string {
-  const parsed = new Date(`${iso}T00:00:00Z`);
-  if (Number.isNaN(parsed.getTime())) return iso;
-  return new Intl.DateTimeFormat("en-GB", {
-    day: "numeric",
-    month: "long",
-    year: "numeric",
-    timeZone: "UTC",
-  }).format(parsed);
-}
-
-export function renderBlogPost(origin: string, post: BlogPost): string {
+export function renderBlogPost(
+  origin: string,
+  post: BlogPost,
+  events: SlamEvent[] = SEED,
+  now: Date = new Date(),
+): string {
   const { baseUrl, httpsFeedUrl, webcalFeedUrl } = feedUrls(origin);
   const canonicalUrl = escapeHtml(`${baseUrl}/blog/${post.slug}`);
   const dateShown = post.updated ?? post.published;
@@ -170,7 +344,7 @@ ${renderSiteNav()}
   <main id="main">
     <section class="section shell">
       <div class="prose">
-${post.body({ httpsFeedUrl, webcalFeedUrl })}
+${post.body({ httpsFeedUrl, webcalFeedUrl, events, now })}
       </div>
     </section>
   </main>`,

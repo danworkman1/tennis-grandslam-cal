@@ -58,8 +58,11 @@ Notes baked into the parser:
 | `GET /` | Landing page with the subscribe link. |
 | `GET /blog` | Guide index. Posts live in `src/blog.ts`. |
 | `GET /blog/:slug` | A guide. Unknown slugs fall through to the shared 404. |
+| `GET /privacy` | What the site collects. Linked from the consent prompt, so keep it accurate if analytics changes. |
+| `POST /click/:button` | Counts a subscribe button (`apple`, `google`, `outlook`, `copy`). Sent as a beacon by the page. |
+| `GET /admin/clicks?key=<TOKEN>` | Daily click totals per button. Guarded by the `REFRESH_TOKEN` secret. |
 | `GET /robots.txt` | Allows crawling, disallows `/admin/`, points at the sitemap. Replaces Cloudflare's default managed robots.txt. |
-| `GET /sitemap.xml` | Single-URL sitemap for the homepage. URLs use `PUBLIC_ORIGIN`. |
+| `GET /sitemap.xml` | Homepage, guide index and every post. URLs use `PUBLIC_ORIGIN`. |
 | `GET /favicon.svg` | Site icon (inline SVG, no static assets needed). |
 | `GET /admin/refresh?key=<TOKEN>` | Manually run the refresh (same path as cron). Guarded by the `REFRESH_TOKEN` secret. |
 
@@ -112,7 +115,7 @@ the legacy feed.
 ### Secrets
 
 ```bash
-npx wrangler secret put REFRESH_TOKEN   # required for /admin/refresh
+npx wrangler secret put REFRESH_TOKEN   # required for /admin/refresh and /admin/clicks
 npx wrangler secret put ALERT_WEBHOOK   # optional alerting
 ```
 
@@ -131,7 +134,11 @@ src/
   blog.ts     # post registry + blog index/post rendering
   slams.ts    # presentation metadata and date formatting
   html.ts     # escapeHtml
-test/         # ics / validate / source / refresh / page-rendering unit tests
+  subscribe.ts # per-app subscribe links, copy buttons, click beacon
+  clicks.ts   # ClickCounter Durable Object: daily totals per button
+  consent.ts  # Google Analytics opt-in prompt
+  privacy.ts  # privacy page
+test/         # unit tests; test/browser.ts runs rendered pages in happy-dom
 ```
 
 ### Adding a post
@@ -141,8 +148,9 @@ pipeline, no CMS, no build step. Add one and it is automatically routed at
 `/blog/<slug>`, listed on `/blog`, and included in `sitemap.xml` with a `lastmod`
 taken from its `updated ?? published` date.
 
-`body` is a function receiving the resolved feed URLs, so a post can drop the
-subscribe CTA (`renderSubscribeCta`) inline at the point the reader should act.
+`body` is a function receiving the resolved feed URLs, the live tournament dates and
+the current time. A post can drop the subscribe CTA (`renderSubscribeCta`) inline at the
+point the reader should act, and quote dates without going stale.
 Multiple CTAs per page are supported; each is its own `[data-copy-scope]`.
 
 At around five posts this should graduate to markdown pre-rendered at build time.
