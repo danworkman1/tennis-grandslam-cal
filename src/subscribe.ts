@@ -1,0 +1,76 @@
+import { escapeHtml } from "./html.js";
+
+/**
+ * One link per calendar app, because no single link works everywhere. `webcal://`
+ * opens Apple Calendar but does nothing in a browser with no handler for it, which
+ * is most people on Google or Outlook.
+ *
+ * Neither Google nor Microsoft documents these URLs. They are the formats the big
+ * add-to-calendar libraries use. Google wants the webcal address, Outlook the https one.
+ */
+export function subscribeLinks(httpsFeedUrl: string) {
+  const webcalFeedUrl = httpsFeedUrl.replace(/^https?:/i, "webcal:");
+  return {
+    apple: webcalFeedUrl,
+    google: `https://calendar.google.com/calendar/render?cid=${encodeURIComponent(webcalFeedUrl)}`,
+    outlook:
+      `https://outlook.live.com/calendar/0/addfromweb/?url=${encodeURIComponent(httpsFeedUrl)}` +
+      `&name=${encodeURIComponent("Tennis Grand Slams")}`,
+  };
+}
+
+export function renderSubscribeLinks(httpsFeedUrl: string): string {
+  const links = subscribeLinks(httpsFeedUrl);
+  return `<a class="button button--primary" data-click="apple" href="${escapeHtml(links.apple)}">Apple</a>
+          <a class="button button--primary" data-click="google" href="${escapeHtml(links.google)}">Google</a>
+          <a class="button button--primary" data-click="outlook" href="${escapeHtml(links.outlook)}">Outlook.com</a>`;
+}
+
+export const GOOGLE_NOTE =
+  "Google Calendar only takes new subscriptions on a computer. They show up on your phone after that.";
+
+/**
+ * Copy buttons, plus a beacon for anything marked `data-click`. The beacon carries
+ * only the button's name (see clicks.ts).
+ *
+ * Each copy button talks to the status line and field in its own `[data-copy-scope]`,
+ * so a page can carry several. A scope with no field sends people to the manual setup
+ * panel when the clipboard is blocked.
+ */
+export const SUBSCRIBE_SCRIPT = `  <script>
+    (() => {
+      document.addEventListener("click", (event) => {
+        const target = event.target instanceof Element && event.target.closest("[data-click]");
+        if (target) navigator.sendBeacon("/click/" + target.dataset.click);
+      });
+
+      document.querySelectorAll(".feed-url").forEach((field) => {
+        field.addEventListener("focus", () => field.select());
+        field.addEventListener("click", () => field.select());
+      });
+
+      document.querySelectorAll("[data-copy-url]").forEach((button) => {
+        const scope = button.closest("[data-copy-scope]");
+        const status = scope.querySelector(".copy-status");
+        const field = scope.querySelector(".feed-url");
+        const label = button.querySelector("span");
+
+        button.addEventListener("click", async () => {
+          try {
+            await navigator.clipboard.writeText(button.dataset.copyUrl);
+            label.textContent = "Copied";
+            status.textContent = "Calendar URL copied. Paste it into your calendar app.";
+            window.setTimeout(() => { label.textContent = "Copy URL"; }, 2200);
+          } catch {
+            if (!field) {
+              location.hash = "subscribe";
+              return;
+            }
+            status.textContent = "Copy was blocked. Select the URL above and copy it manually.";
+            field.focus();
+            field.select();
+          }
+        });
+      });
+    })();
+  </script>`;

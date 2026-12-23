@@ -63,11 +63,9 @@ describe("renderBlogPost", () => {
 
   it("carries a working CTA at both the paste step and the end", () => {
     expect((html.match(/class="copy-button"/g) ?? []).length).toBe(2);
-    // Each CTA is its own copy scope, so the second button is not dead. The old
-    // script bound a single `.copy-button` via querySelector and would have
-    // shipped exactly that bug on this page.
+    // Each CTA is its own copy scope, so the second button is not dead.
+    // subscribe.test.ts clicks both.
     expect((html.match(/class="post-cta" data-copy-scope>/g) ?? []).length).toBe(2);
-    expect(html).toContain('querySelectorAll(".copy-button")');
   });
 
   it("inherits the shared footer chrome", () => {

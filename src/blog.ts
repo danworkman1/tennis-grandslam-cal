@@ -1,5 +1,6 @@
 import { escapeHtml } from "./html.js";
-import { COPY_SCRIPT, renderPage, renderSiteNav, renderSubscribeCta } from "./layout.js";
+import { renderPage, renderSiteNav, renderSubscribeCta } from "./layout.js";
+import { SUBSCRIBE_SCRIPT } from "./subscribe.js";
 
 /**
  * Posts live as plain TS modules in the POSTS array below.
@@ -50,7 +51,6 @@ const SUBSCRIBE_POST: BlogPost = {
 
 ${renderSubscribeCta({
   httpsFeedUrl,
-  webcalFeedUrl,
   heading: "The subscription URL",
   blurb: "Paste this wherever your calendar asks for a URL. Nothing to sign up for.",
 })}
@@ -93,7 +93,6 @@ ${renderSubscribeCta({
 
 ${renderSubscribeCta({
   httpsFeedUrl,
-  webcalFeedUrl,
   heading: "Ready when you are",
   blurb: "Same URL as above. Grab it and you're set for the season.",
 })}`,
@@ -158,7 +157,7 @@ export function renderBlogPost(origin: string, post: BlogPost): string {
       structuredData,
     },
     feedUrl: httpsFeedUrl,
-    scripts: COPY_SCRIPT,
+    scripts: SUBSCRIBE_SCRIPT,
     content: `  <header class="page-head">
 ${renderSiteNav()}
     <div class="page-head__inner shell">

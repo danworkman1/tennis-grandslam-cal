@@ -1,4 +1,5 @@
 import { escapeHtml } from "./html.js";
+import { GOOGLE_NOTE, renderSubscribeLinks } from "./subscribe.js";
 
 // The chrome every page on the site shares: the document shell, the head, the
 // stylesheet and the footer. Page modules supply only their own <head> values and
@@ -144,26 +145,25 @@ export function renderSiteNav(): string {
 }
 
 /**
- * The copyable subscribe block, for pages that need the CTA inline rather than
- * in the homepage's subscribe panel.
- *
- * Both URLs are rendered: the `https://` one as visible text, because `webcal://`
- * is not a crawlable scheme and a webcal-only CTA makes the page's primary action
- * invisible to crawlers — and silently no-ops in desktop browsers with no
- * registered handler.
+ * The subscribe block, for pages that need the CTA inline rather than in the
+ * homepage's subscribe panel. The https URL is also visible text, because
+ * `webcal://` is not a crawlable scheme.
  */
 export function renderSubscribeCta(opts: {
   httpsFeedUrl: string;
-  webcalFeedUrl: string;
   heading: string;
   blurb: string;
 }): string {
   return `      <div class="post-cta" data-copy-scope>
         <h2>${opts.heading}</h2>
         <p>${opts.blurb}</p>
+        <div class="post-cta__apps">
+          ${renderSubscribeLinks(opts.httpsFeedUrl)}
+        </div>
+        <p class="post-cta__note">${GOOGLE_NOTE}</p>
         <div class="feed-field">
           <input class="feed-url" type="url" value="${opts.httpsFeedUrl}" aria-label="Calendar subscription URL" readonly>
-          <button class="copy-button" type="button" data-copy-url="${opts.httpsFeedUrl}">
+          <button class="copy-button" type="button" data-click="copy" data-copy-url="${opts.httpsFeedUrl}">
             <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="8" y="8" width="11" height="11" rx="2" fill="none" stroke="currentColor" stroke-width="2"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2" fill="none" stroke="currentColor" stroke-width="2"/></svg>
             <span>Copy URL</span>
           </button>
@@ -171,46 +171,6 @@ export function renderSubscribeCta(opts: {
         <p class="copy-status" role="status" aria-live="polite">Use the HTTPS address for manual setup.</p>
       </div>`;
 }
-
-/**
- * Clipboard wiring for every copy button on the page.
- *
- * Deliberately `querySelectorAll` and scoped per block: the original bound a
- * single `.copy-button` via `querySelector`, so any page carrying both a top and
- * a bottom CTA would have shipped a dead second button. `[data-copy-scope]` keeps
- * each button talking to its own status line and field.
- */
-export const COPY_SCRIPT = `  <script>
-    (() => {
-      const buttons = document.querySelectorAll(".copy-button");
-      buttons.forEach((button) => {
-        if (!(button instanceof HTMLButtonElement)) return;
-        const scope = button.closest("[data-copy-scope]") ?? document;
-        const status = scope.querySelector(".copy-status");
-        const field = scope.querySelector(".feed-url");
-        if (!(status instanceof HTMLElement) || !(field instanceof HTMLInputElement)) return;
-
-        field.addEventListener("focus", () => field.select());
-        field.addEventListener("click", () => field.select());
-
-        button.addEventListener("click", async () => {
-          const url = button.dataset.copyUrl;
-          if (!url) return;
-          const label = button.querySelector("span");
-          try {
-            await navigator.clipboard.writeText(url);
-            if (label) label.textContent = "Copied";
-            status.textContent = "Calendar URL copied. Paste it into your calendar app.";
-            window.setTimeout(() => { if (label) label.textContent = "Copy URL"; }, 2200);
-          } catch {
-            status.textContent = "Copy was blocked. Select the URL above and copy it manually.";
-            field.focus();
-            field.select();
-          }
-        });
-      });
-    })();
-  </script>`;
 
 export function renderPage({ head, content, feedUrl, scripts }: PageOptions): string {
   // A page with no scripts collapses to a single blank line before </body> rather
@@ -403,7 +363,11 @@ ${renderHead(head)}
       font-size: clamp(1rem, 2vw, 1.15rem);
       line-height: 1.7;
     }
-    .hero__actions { display: flex; flex-wrap: wrap; gap: 0.8rem; margin-top: 2rem; }
+    .hero__actions { display: flex; flex-wrap: wrap; gap: 0.7rem; margin-top: 2rem; }
+    .hero__actions p { flex-basis: 100%; margin: 0; }
+    .hero__add { font-weight: 800; }
+    .hero__note, .hero__actions .copy-status { color: rgba(255, 253, 246, 0.76); font-size: 0.85rem; }
+    .hero__actions .copy-status { min-height: 0; }
     .button {
       min-height: 50px;
       display: inline-flex;
@@ -413,6 +377,7 @@ ${renderHead(head)}
       padding: 0.85rem 1.2rem;
       border: 1px solid transparent;
       border-radius: 999px;
+      cursor: pointer;
       font-size: 0.88rem;
       font-weight: 800;
       line-height: 1;
@@ -813,6 +778,9 @@ ${renderHead(head)}
     }
     .post-cta h2 { margin: 0 0 0.5rem; font-family: var(--serif); font-weight: 500; }
     .post-cta p { margin: 0 0 1.15rem; color: var(--muted); }
+    .post-cta__apps { display: flex; flex-wrap: wrap; gap: 0.6rem; }
+    .post-cta .button { color: var(--green-deep); box-shadow: none; }
+    .post-cta .post-cta__note { margin: 0.75rem 0 1.15rem; font-size: 0.85rem; }
 
     .post-list { max-width: 68ch; margin-inline: auto; padding: 0; list-style: none; }
     .post-list li + li { margin-top: 1rem; }
