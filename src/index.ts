@@ -1,4 +1,5 @@
 import { Hono, type Context } from "hono";
+import { ClickCounter, isClickButton } from "./clicks.js";
 import { renderHomePage } from "./home.js";
 import { buildFaviconSvg } from "./icon.js";
 import { buildICS } from "./ics.js";
@@ -8,7 +9,11 @@ import { buildRobotsTxt, buildSitemap } from "./seo.js";
 import { SEED, type SlamEvent } from "./seed.js";
 import { refresh, type Env } from "./refresh.js";
 
-const app = new Hono<{ Bindings: Env }>();
+export { ClickCounter };
+
+type Bindings = Env & { CLICKS: DurableObjectNamespace };
+
+const app = new Hono<{ Bindings: Bindings }>();
 
 const REFRESH_INTERVAL_MS = 7 * 86_400_000; // weekly cron
 
@@ -39,7 +44,7 @@ function configuredOrigin(env: Env): URL | null {
 
 // The branded host for public URLs: PUBLIC_ORIGIN when set (so links resolve to the
 // custom domain even from the legacy workers.dev origin), else the request's own host.
-function resolvePublicOrigin(c: Context<{ Bindings: Env }>): string {
+function resolvePublicOrigin(c: Context<{ Bindings: Bindings }>): string {
   const requestUrl = new URL(c.req.url);
   return configuredOrigin(c.env)?.origin ?? `${requestUrl.protocol}//${requestUrl.host}`;
 }
@@ -54,7 +59,7 @@ function resolvePublicOrigin(c: Context<{ Bindings: Env }>): string {
  * registry that can rewrite it (see README). The canonical tag already points at the
  * branded host, but canonical is a hint, not a directive — this is the directive.
  */
-function isNonCanonicalHost(c: Context<{ Bindings: Env }>): boolean {
+function isNonCanonicalHost(c: Context<{ Bindings: Bindings }>): boolean {
   const configured = configuredOrigin(c.env);
   return configured !== null && new URL(c.req.url).host !== configured.host;
 }
@@ -66,7 +71,7 @@ function isNonCanonicalHost(c: Context<{ Bindings: Env }>): boolean {
  * the legacy-origin `X-Robots-Tag: noindex` belongs here too once that lands, and
  * it must cover the blog routes, not just the homepage.
  */
-function sharedHtmlHeaders(c: Context<{ Bindings: Env }>): Record<string, string> {
+function sharedHtmlHeaders(c: Context<{ Bindings: Bindings }>): Record<string, string> {
   return {
     "Referrer-Policy": "strict-origin-when-cross-origin",
     "X-Content-Type-Options": "nosniff",
@@ -98,11 +103,33 @@ app.get("/health", async (c) => {
   });
 });
 
+function isAdmin(c: Context<{ Bindings: Bindings }>): boolean {
+  const token = c.env.REFRESH_TOKEN;
+  return Boolean(token) && c.req.query("key") === token;
+}
+
+function clickCounter(env: Bindings): DurableObjectStub {
+  return env.CLICKS.get(env.CLICKS.idFromName("subscribe"));
+}
+
+// Sent by the page as a beacon when a subscribe button is used. The buttons are
+// plain links, so nothing here can get between a visitor and their calendar.
+app.post("/click/:button", async (c) => {
+  const button = c.req.param("button");
+  if (!isClickButton(button)) return c.notFound();
+  await clickCounter(c.env).fetch(`https://clicks/${button}`, { method: "POST" });
+  return c.body(null, 204);
+});
+
+app.get("/admin/clicks", async (c) => {
+  if (!isAdmin(c)) return c.text("forbidden", 403);
+  return c.json(await (await clickCounter(c.env).fetch("https://clicks/")).json());
+});
+
 // Manual refresh kick — same code path as the weekly cron. Guarded by a secret
 // so it can't be abused to hammer Wikipedia. Set REFRESH_TOKEN as a secret.
 app.get("/admin/refresh", async (c) => {
-  const token = c.env.REFRESH_TOKEN;
-  if (!token || c.req.query("key") !== token) return c.text("forbidden", 403);
+  if (!isAdmin(c)) return c.text("forbidden", 403);
   await refresh(c.env);
   const failCount = parseInt((await c.env.SLAMS.get("meta:fail_count")) ?? "0", 10);
   return c.json({ refreshed: true, fail_count: failCount });
