@@ -327,7 +327,7 @@ ${renderHead(head)}
       grid-template-columns: minmax(0, 1.05fr) minmax(420px, 0.82fr);
       gap: clamp(3rem, 8vw, 7rem);
       align-items: center;
-      padding-block: clamp(5rem, 10vw, 8.5rem) 7rem;
+      padding-block: clamp(4rem, 6vw, 8.5rem) 7rem;
     }
     .hero__copy { max-width: 660px; }
     .hero__copy .eyebrow { color: var(--ball); }
@@ -675,14 +675,32 @@ ${renderHead(head)}
       .shell { width: min(100% - 1.5rem, 1180px); }
       .nav { min-height: 72px; }
       .nav__status { max-width: 12rem; justify-content: flex-end; text-align: right; line-height: 1.25; }
-      .hero__grid { gap: 4.5rem; padding-block: 4rem 5rem; }
-      h1 { font-size: clamp(3.55rem, 17vw, 5rem); }
-      .hero__actions { align-items: stretch; flex-direction: column; }
-      .button { width: 100%; }
+      /* Most phone visitors searched for the dates, so the dates come straight after
+         the headline and all four fit on the first screen. Dissolving .hero__copy
+         lets the board sit between its children without changing the markup. */
+      .hero { min-height: 0; }
+      .hero__grid { gap: 0; padding-block: 1.5rem 3.5rem; }
+      .hero__copy { display: contents; }
+      .hero__copy .eyebrow { margin-bottom: 0.7rem; }
+      .hero h1 { max-width: none; font-size: clamp(2.4rem, 11.5vw, 3.4rem); line-height: 0.95; }
+      .season-board-wrap { order: 1; margin-top: 1.4rem; }
+      .hero__actions { order: 2; display: grid; grid-template-columns: 1fr 1fr; }
+      .hero__actions p { grid-column: 1 / -1; }
+      .hero__lede, .proof-list { order: 3; }
       .season-board { transform: none; }
       .season-board-wrap::before { width: 90px; height: 90px; right: -18px; top: -28px; }
-      .season-row { grid-template-columns: 38px 1fr; padding-inline: 1rem; }
-      .season-row time { grid-column: 2; }
+      .season-board__header { padding: 0.8rem 1rem; }
+      .season-board__header h2 { font-size: 1.3rem; }
+      .season-board__year { font-size: 1.8rem; }
+      .season-row { grid-template-columns: 1fr auto; min-height: 0; padding: 0.55rem 1rem; }
+      .season-row__code { display: none; }
+      .season-row time { font-size: 0.85rem; }
+      .season-board__footer { padding: 0.6rem 1rem; }
+      .post-cta__apps .button { flex: 1; }
+      .consent { right: 0.5rem; bottom: 0.5rem; left: 0.5rem; gap: 0.6rem; padding: 0.8rem 1rem; font-size: 0.8rem; }
+      .consent p { flex-basis: 100%; }
+      .consent__actions { flex: 1; }
+      .consent__button { flex: 1; }
       .section-heading { grid-template-columns: 1fr; gap: 1.2rem; }
       .slam-grid, .steps, .faq-grid { grid-template-columns: 1fr; }
       .slam-card { min-height: 320px; }
