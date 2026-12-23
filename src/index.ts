@@ -5,6 +5,7 @@ import { buildFaviconSvg } from "./icon.js";
 import { buildICS } from "./ics.js";
 import { findPost, renderBlogIndex, renderBlogPost, sortedPosts } from "./blog.js";
 import { renderNotFoundPage } from "./layout.js";
+import { renderPrivacyPage } from "./privacy.js";
 import { buildRobotsTxt, buildSitemap } from "./seo.js";
 import { SEED, type SlamEvent } from "./seed.js";
 import { refresh, type Env } from "./refresh.js";
@@ -181,6 +182,13 @@ app.get("/blog/:slug", (c) => {
   const post = findPost(c.req.param("slug"));
   if (!post) return c.notFound(); // delegates to the app-level handler below
   return c.html(renderBlogPost(resolvePublicOrigin(c), post), 200, {
+    "Cache-Control": "public, max-age=3600",
+    ...sharedHtmlHeaders(c),
+  });
+});
+
+app.get("/privacy", (c) => {
+  return c.html(renderPrivacyPage(resolvePublicOrigin(c)), 200, {
     "Cache-Control": "public, max-age=3600",
     ...sharedHtmlHeaders(c),
   });

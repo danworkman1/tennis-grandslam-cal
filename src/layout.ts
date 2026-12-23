@@ -1,3 +1,4 @@
+import { CONSENT_BANNER, CONSENT_SCRIPT } from "./consent.js";
 import { escapeHtml } from "./html.js";
 import { GOOGLE_NOTE, renderSubscribeLinks } from "./subscribe.js";
 
@@ -44,23 +45,7 @@ function renderHead(head: HeadOptions): string {
   <meta property="og:description" content="${head.ogDescription}">
   <meta property="og:url" content="${head.canonicalUrl}">
   <meta name="twitter:card" content="summary">
-  <script type="application/ld+json">${head.structuredData}</script>
-  <!-- Google tag (gtag.js). Gated on the production hostname so localhost and
-       workers.dev previews never send hits. -->
-  <script>
-    (function () {
-      if (!['grandslamcalendar.com', 'www.grandslamcalendar.com'].includes(location.hostname)) return;
-      var s = document.createElement('script');
-      s.async = true;
-      s.src = 'https://www.googletagmanager.com/gtag/js?id=G-715P6L1NGX';
-      document.head.appendChild(s);
-      window.dataLayer = window.dataLayer || [];
-      function gtag(){dataLayer.push(arguments);}
-      window.gtag = gtag;
-      gtag('js', new Date());
-      gtag('config', 'G-715P6L1NGX');
-    })();
-  </script>`;
+  <script type="application/ld+json">${head.structuredData}</script>`;
 }
 
 export function renderFooter(feedUrl: string): string {
@@ -82,7 +67,7 @@ export function renderFooter(feedUrl: string): string {
           </a>
         </div>
       </div>
-      <nav class="footer__links" aria-label="Footer navigation"><a href="${feedUrl}">Raw .ics feed</a><a href="/health">Feed status</a><a href="#main">Back to top</a></nav>
+      <nav class="footer__links" aria-label="Footer navigation"><a href="${feedUrl}">Raw .ics feed</a><a href="/health">Feed status</a><a href="/privacy">Privacy</a><button type="button" data-consent-open>Cookie settings</button><a href="#main">Back to top</a></nav>
     </div>
   </footer>`;
 }
@@ -627,11 +612,38 @@ ${renderHead(head)}
     .footer .brand { margin-bottom: 1.2rem; }
     .footer p { max-width: 430px; margin: 0; font-size: 0.76rem; }
     .footer__links { display: flex; flex-wrap: wrap; gap: 1.25rem; justify-content: flex-end; font-size: 0.74rem; font-weight: 700; }
-    .footer__links a:hover { color: var(--ball); }
+    .footer__links button { padding: 0; color: inherit; background: none; border: 0; cursor: pointer; font-weight: 700; }
+    .footer__links a:hover, .footer__links button:hover { color: var(--ball); }
     .footer .footer__credit { margin-top: 0.9rem; }
     .footer__credit a { font-weight: 700; }
     .footer__credit a:hover { color: var(--ball); }
     .footer__support { margin-top: 1.15rem; }
+    .consent {
+      position: fixed;
+      z-index: 10;
+      right: 1rem;
+      bottom: 1rem;
+      left: 1rem;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.8rem 1.5rem;
+      align-items: center;
+      justify-content: space-between;
+      max-width: 760px;
+      margin-inline: auto;
+      padding: 1rem 1.2rem;
+      color: var(--ink);
+      background: var(--white);
+      border: 1px solid var(--line);
+      border-radius: 12px;
+      box-shadow: var(--shadow);
+      font-size: 0.85rem;
+    }
+    .consent[hidden] { display: none; }
+    .consent p { flex: 1 1 320px; margin: 0; }
+    .consent__actions { display: flex; gap: 0.6rem; }
+    .consent__button { min-height: 44px; padding: 0.6rem 1.3rem; color: var(--white); background: var(--green-deep); border: 0; border-radius: 999px; cursor: pointer; font-weight: 800; }
+    .consent__button:focus-visible { outline: 3px solid var(--clay); outline-offset: 3px; }
     .bmc-button {
       display: inline-flex;
       align-items: center;
@@ -811,6 +823,8 @@ ${renderHead(head)}
 ${content}
 
 ${renderFooter(feedUrl)}
+${CONSENT_BANNER}
+${CONSENT_SCRIPT}
 ${scriptBlock}</body>
 </html>`;
 }
