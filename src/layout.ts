@@ -1,4 +1,6 @@
+import { CONSENT_BANNER, CONSENT_SCRIPT } from "./consent.js";
 import { escapeHtml } from "./html.js";
+import { GOOGLE_NOTE, renderSubscribeLinks } from "./subscribe.js";
 
 // The chrome every page on the site shares: the document shell, the head, the
 // stylesheet and the footer. Page modules supply only their own <head> values and
@@ -43,23 +45,7 @@ function renderHead(head: HeadOptions): string {
   <meta property="og:description" content="${head.ogDescription}">
   <meta property="og:url" content="${head.canonicalUrl}">
   <meta name="twitter:card" content="summary">
-  <script type="application/ld+json">${head.structuredData}</script>
-  <!-- Google tag (gtag.js). Gated on the production hostname so localhost and
-       workers.dev previews never send hits. -->
-  <script>
-    (function () {
-      if (!['grandslamcalendar.com', 'www.grandslamcalendar.com'].includes(location.hostname)) return;
-      var s = document.createElement('script');
-      s.async = true;
-      s.src = 'https://www.googletagmanager.com/gtag/js?id=G-715P6L1NGX';
-      document.head.appendChild(s);
-      window.dataLayer = window.dataLayer || [];
-      function gtag(){dataLayer.push(arguments);}
-      window.gtag = gtag;
-      gtag('js', new Date());
-      gtag('config', 'G-715P6L1NGX');
-    })();
-  </script>`;
+  <script type="application/ld+json">${head.structuredData}</script>`;
 }
 
 export function renderFooter(feedUrl: string): string {
@@ -81,7 +67,7 @@ export function renderFooter(feedUrl: string): string {
           </a>
         </div>
       </div>
-      <nav class="footer__links" aria-label="Footer navigation"><a href="${feedUrl}">Raw .ics feed</a><a href="/health">Feed status</a><a href="#main">Back to top</a></nav>
+      <nav class="footer__links" aria-label="Footer navigation"><a href="/blog">Guides</a><a href="${feedUrl}">Raw .ics feed</a><a href="/health">Feed status</a><a href="/privacy">Privacy</a><button type="button" data-consent-open>Cookie settings</button><a href="#main">Back to top</a></nav>
     </div>
   </footer>`;
 }
@@ -144,26 +130,25 @@ export function renderSiteNav(): string {
 }
 
 /**
- * The copyable subscribe block, for pages that need the CTA inline rather than
- * in the homepage's subscribe panel.
- *
- * Both URLs are rendered: the `https://` one as visible text, because `webcal://`
- * is not a crawlable scheme and a webcal-only CTA makes the page's primary action
- * invisible to crawlers — and silently no-ops in desktop browsers with no
- * registered handler.
+ * The subscribe block, for pages that need the CTA inline rather than in the
+ * homepage's subscribe panel. The https URL is also visible text, because
+ * `webcal://` is not a crawlable scheme.
  */
 export function renderSubscribeCta(opts: {
   httpsFeedUrl: string;
-  webcalFeedUrl: string;
   heading: string;
   blurb: string;
 }): string {
   return `      <div class="post-cta" data-copy-scope>
         <h2>${opts.heading}</h2>
         <p>${opts.blurb}</p>
+        <div class="post-cta__apps">
+          ${renderSubscribeLinks(opts.httpsFeedUrl)}
+        </div>
+        <p class="post-cta__note">${GOOGLE_NOTE}</p>
         <div class="feed-field">
           <input class="feed-url" type="url" value="${opts.httpsFeedUrl}" aria-label="Calendar subscription URL" readonly>
-          <button class="copy-button" type="button" data-copy-url="${opts.httpsFeedUrl}">
+          <button class="copy-button" type="button" data-click="copy" data-copy-url="${opts.httpsFeedUrl}">
             <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="8" y="8" width="11" height="11" rx="2" fill="none" stroke="currentColor" stroke-width="2"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2" fill="none" stroke="currentColor" stroke-width="2"/></svg>
             <span>Copy URL</span>
           </button>
@@ -171,46 +156,6 @@ export function renderSubscribeCta(opts: {
         <p class="copy-status" role="status" aria-live="polite">Use the HTTPS address for manual setup.</p>
       </div>`;
 }
-
-/**
- * Clipboard wiring for every copy button on the page.
- *
- * Deliberately `querySelectorAll` and scoped per block: the original bound a
- * single `.copy-button` via `querySelector`, so any page carrying both a top and
- * a bottom CTA would have shipped a dead second button. `[data-copy-scope]` keeps
- * each button talking to its own status line and field.
- */
-export const COPY_SCRIPT = `  <script>
-    (() => {
-      const buttons = document.querySelectorAll(".copy-button");
-      buttons.forEach((button) => {
-        if (!(button instanceof HTMLButtonElement)) return;
-        const scope = button.closest("[data-copy-scope]") ?? document;
-        const status = scope.querySelector(".copy-status");
-        const field = scope.querySelector(".feed-url");
-        if (!(status instanceof HTMLElement) || !(field instanceof HTMLInputElement)) return;
-
-        field.addEventListener("focus", () => field.select());
-        field.addEventListener("click", () => field.select());
-
-        button.addEventListener("click", async () => {
-          const url = button.dataset.copyUrl;
-          if (!url) return;
-          const label = button.querySelector("span");
-          try {
-            await navigator.clipboard.writeText(url);
-            if (label) label.textContent = "Copied";
-            status.textContent = "Calendar URL copied. Paste it into your calendar app.";
-            window.setTimeout(() => { if (label) label.textContent = "Copy URL"; }, 2200);
-          } catch {
-            status.textContent = "Copy was blocked. Select the URL above and copy it manually.";
-            field.focus();
-            field.select();
-          }
-        });
-      });
-    })();
-  </script>`;
 
 export function renderPage({ head, content, feedUrl, scripts }: PageOptions): string {
   // A page with no scripts collapses to a single blank line before </body> rather
@@ -382,7 +327,7 @@ ${renderHead(head)}
       grid-template-columns: minmax(0, 1.05fr) minmax(420px, 0.82fr);
       gap: clamp(3rem, 8vw, 7rem);
       align-items: center;
-      padding-block: clamp(5rem, 10vw, 8.5rem) 7rem;
+      padding-block: clamp(4rem, 6vw, 8.5rem) 7rem;
     }
     .hero__copy { max-width: 660px; }
     .hero__copy .eyebrow { color: var(--ball); }
@@ -403,7 +348,11 @@ ${renderHead(head)}
       font-size: clamp(1rem, 2vw, 1.15rem);
       line-height: 1.7;
     }
-    .hero__actions { display: flex; flex-wrap: wrap; gap: 0.8rem; margin-top: 2rem; }
+    .hero__actions { display: flex; flex-wrap: wrap; gap: 0.7rem; margin-top: 2rem; }
+    .hero__actions p { flex-basis: 100%; margin: 0; }
+    .hero__add { font-weight: 800; }
+    .hero__note, .hero__actions .copy-status { color: rgba(255, 253, 246, 0.76); font-size: 0.85rem; }
+    .hero__actions .copy-status { min-height: 0; }
     .button {
       min-height: 50px;
       display: inline-flex;
@@ -413,6 +362,7 @@ ${renderHead(head)}
       padding: 0.85rem 1.2rem;
       border: 1px solid transparent;
       border-radius: 999px;
+      cursor: pointer;
       font-size: 0.88rem;
       font-weight: 800;
       line-height: 1;
@@ -662,11 +612,38 @@ ${renderHead(head)}
     .footer .brand { margin-bottom: 1.2rem; }
     .footer p { max-width: 430px; margin: 0; font-size: 0.76rem; }
     .footer__links { display: flex; flex-wrap: wrap; gap: 1.25rem; justify-content: flex-end; font-size: 0.74rem; font-weight: 700; }
-    .footer__links a:hover { color: var(--ball); }
+    .footer__links button { padding: 0; color: inherit; background: none; border: 0; cursor: pointer; font-weight: 700; }
+    .footer__links a:hover, .footer__links button:hover { color: var(--ball); }
     .footer .footer__credit { margin-top: 0.9rem; }
     .footer__credit a { font-weight: 700; }
     .footer__credit a:hover { color: var(--ball); }
     .footer__support { margin-top: 1.15rem; }
+    .consent {
+      position: fixed;
+      z-index: 10;
+      right: 1rem;
+      bottom: 1rem;
+      left: 1rem;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.8rem 1.5rem;
+      align-items: center;
+      justify-content: space-between;
+      max-width: 760px;
+      margin-inline: auto;
+      padding: 1rem 1.2rem;
+      color: var(--ink);
+      background: var(--white);
+      border: 1px solid var(--line);
+      border-radius: 12px;
+      box-shadow: var(--shadow);
+      font-size: 0.85rem;
+    }
+    .consent[hidden] { display: none; }
+    .consent p { flex: 1 1 320px; margin: 0; }
+    .consent__actions { display: flex; gap: 0.6rem; }
+    .consent__button { min-height: 44px; padding: 0.6rem 1.3rem; color: var(--white); background: var(--green-deep); border: 0; border-radius: 999px; cursor: pointer; font-weight: 800; }
+    .consent__button:focus-visible { outline: 3px solid var(--clay); outline-offset: 3px; }
     .bmc-button {
       display: inline-flex;
       align-items: center;
@@ -698,14 +675,32 @@ ${renderHead(head)}
       .shell { width: min(100% - 1.5rem, 1180px); }
       .nav { min-height: 72px; }
       .nav__status { max-width: 12rem; justify-content: flex-end; text-align: right; line-height: 1.25; }
-      .hero__grid { gap: 4.5rem; padding-block: 4rem 5rem; }
-      h1 { font-size: clamp(3.55rem, 17vw, 5rem); }
-      .hero__actions { align-items: stretch; flex-direction: column; }
-      .button { width: 100%; }
+      /* Most phone visitors searched for the dates, so the dates come straight after
+         the headline and all four fit on the first screen. Dissolving .hero__copy
+         lets the board sit between its children without changing the markup. */
+      .hero { min-height: 0; }
+      .hero__grid { gap: 0; padding-block: 1.5rem 3.5rem; }
+      .hero__copy { display: contents; }
+      .hero__copy .eyebrow { margin-bottom: 0.7rem; }
+      .hero h1 { max-width: none; font-size: clamp(2.4rem, 11.5vw, 3.4rem); line-height: 0.95; }
+      .season-board-wrap { order: 1; margin-top: 1.4rem; }
+      .hero__actions { order: 2; display: grid; grid-template-columns: 1fr 1fr; }
+      .hero__actions p { grid-column: 1 / -1; }
+      .hero__lede, .proof-list { order: 3; }
       .season-board { transform: none; }
       .season-board-wrap::before { width: 90px; height: 90px; right: -18px; top: -28px; }
-      .season-row { grid-template-columns: 38px 1fr; padding-inline: 1rem; }
-      .season-row time { grid-column: 2; }
+      .season-board__header { padding: 0.8rem 1rem; }
+      .season-board__header h2 { font-size: 1.3rem; }
+      .season-board__year { font-size: 1.8rem; }
+      .season-row { grid-template-columns: 1fr auto; min-height: 0; padding: 0.55rem 1rem; }
+      .season-row__code { display: none; }
+      .season-row time { font-size: 0.85rem; }
+      .season-board__footer { padding: 0.6rem 1rem; }
+      .post-cta__apps .button { flex: 1; }
+      .consent { right: 0.5rem; bottom: 0.5rem; left: 0.5rem; gap: 0.6rem; padding: 0.8rem 1rem; font-size: 0.8rem; }
+      .consent p { flex-basis: 100%; }
+      .consent__actions { flex: 1; }
+      .consent__button { flex: 1; }
       .section-heading { grid-template-columns: 1fr; gap: 1.2rem; }
       .slam-grid, .steps, .faq-grid { grid-template-columns: 1fr; }
       .slam-card { min-height: 320px; }
@@ -799,6 +794,10 @@ ${renderHead(head)}
       border-left: 3px solid var(--ball);
       color: var(--muted);
     }
+    .prose .table-scroll { overflow-x: auto; }
+    .prose table { width: 100%; border-collapse: collapse; font-size: 0.95rem; text-align: left; }
+    .prose th, .prose td { padding: 0.7rem 1rem 0.7rem 0; border-bottom: 1px solid var(--line); vertical-align: top; }
+    .prose thead th { color: var(--muted); font-size: 0.78rem; }
     .prose hr { margin-block: 2.5rem; border: 0; border-top: 1px solid var(--line); }
     .prose img { max-width: 100%; height: auto; border-radius: 12px; }
 
@@ -813,6 +812,9 @@ ${renderHead(head)}
     }
     .post-cta h2 { margin: 0 0 0.5rem; font-family: var(--serif); font-weight: 500; }
     .post-cta p { margin: 0 0 1.15rem; color: var(--muted); }
+    .post-cta__apps { display: flex; flex-wrap: wrap; gap: 0.6rem; }
+    .post-cta .button { color: var(--green-deep); box-shadow: none; }
+    .post-cta .post-cta__note { margin: 0.75rem 0 1.15rem; font-size: 0.85rem; }
 
     .post-list { max-width: 68ch; margin-inline: auto; padding: 0; list-style: none; }
     .post-list li + li { margin-top: 1rem; }
@@ -843,6 +845,8 @@ ${renderHead(head)}
 ${content}
 
 ${renderFooter(feedUrl)}
+${CONSENT_BANNER}
+${CONSENT_SCRIPT}
 ${scriptBlock}</body>
 </html>`;
 }

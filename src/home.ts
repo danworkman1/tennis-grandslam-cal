@@ -1,7 +1,8 @@
 import { escapeHtml } from "./html.js";
-import { COPY_SCRIPT, renderPage } from "./layout.js";
+import { renderPage } from "./layout.js";
 import { SEED, type SlamEvent } from "./seed.js";
 import { dateRange, seasonEvents, SLAM_DETAILS } from "./slams.js";
+import { GOOGLE_NOTE, renderSubscribeLinks, SUBSCRIBE_SCRIPT } from "./subscribe.js";
 
 export type HomeStatus = {
   lastSuccess: string | null;
@@ -74,10 +75,8 @@ export function renderHomePage(
 ): string {
   const baseUrl = origin.replace(/\/+$/, "");
   const httpsFeedUrl = `${baseUrl}/slams.ics`;
-  const webcalFeedUrl = httpsFeedUrl.replace(/^https?:\/\//i, "webcal://");
   const homepageUrl = `${baseUrl}/`;
   const safeHttpsFeedUrl = escapeHtml(httpsFeedUrl);
-  const safeWebcalFeedUrl = escapeHtml(webcalFeedUrl);
   const safeHomepageUrl = escapeHtml(homepageUrl);
   const currentSeason = seasonEvents(events, now);
   const seasonYear = currentSeason[0]?.start.slice(0, 4) ?? "2026";
@@ -104,7 +103,7 @@ export function renderHomePage(
       structuredData,
     },
     feedUrl: safeHttpsFeedUrl,
-    scripts: COPY_SCRIPT,
+    scripts: SUBSCRIBE_SCRIPT,
     content: `  <header class="hero">
     <nav class="nav shell" aria-label="Primary navigation">
       <a class="brand" href="/" aria-label="Grand Slam Calendar home">
@@ -121,12 +120,12 @@ export function renderHomePage(
         <p class="eyebrow">The majors, without the admin</p>
         <h1>${escapeHtml(seasonYear)} Grand Slam dates. <em>One calendar.</em></h1>
         <p class="hero__lede">Subscribe once to the Australian Open, Roland-Garros, Wimbledon and the US Open. The dates live in your calendar—and keep up when the season moves.</p>
-        <div class="hero__actions">
-          <a class="button button--primary" href="${safeWebcalFeedUrl}">
-            Add all four slams
-            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
-          </a>
-          <a class="button button--secondary" href="#subscribe">Copy the calendar URL</a>
+        <div class="hero__actions" role="group" aria-labelledby="add-to" data-copy-scope>
+          <p class="hero__add" id="add-to">Add all four slams to</p>
+          ${renderSubscribeLinks(httpsFeedUrl)}
+          <button class="button button--secondary" type="button" data-click="copy" data-copy-url="${safeHttpsFeedUrl}"><span>Copy URL</span></button>
+          <p class="hero__note">${GOOGLE_NOTE}</p>
+          <p class="copy-status" role="status"></p>
         </div>
         <ul class="proof-list" aria-label="Calendar features">
           <li>Updated weekly</li>
@@ -181,14 +180,14 @@ export function renderHomePage(
         <div class="subscribe-panel__tools" data-copy-scope>
           <div class="feed-field">
             <input class="feed-url" type="url" value="${safeHttpsFeedUrl}" aria-label="Calendar subscription URL" readonly>
-            <button class="copy-button" type="button" data-copy-url="${safeHttpsFeedUrl}">
+            <button class="copy-button" type="button" data-click="copy" data-copy-url="${safeHttpsFeedUrl}">
               <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="8" y="8" width="11" height="11" rx="2" fill="none" stroke="currentColor" stroke-width="2"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2" fill="none" stroke="currentColor" stroke-width="2"/></svg>
               <span>Copy URL</span>
             </button>
           </div>
           <p class="copy-status" role="status" aria-live="polite">Use the HTTPS address for manual setup.</p>
           <div class="app-notes" aria-label="Calendar app instructions">
-            <div class="app-note"><strong>Apple Calendar</strong><span>Use “Add all four slams” or add a new calendar subscription.</span></div>
+            <div class="app-note"><strong>Apple Calendar</strong><span>Use the Apple button at the top or add a new calendar subscription.</span></div>
             <div class="app-note"><strong>Google Calendar</strong><span>On the web, add another calendar using “From URL.”</span></div>
             <div class="app-note"><strong>Outlook</strong><span>Choose “Subscribe from web” and paste the URL above.</span></div>
           </div>
@@ -207,7 +206,7 @@ export function renderHomePage(
           <li><span class="trust-list__icon" aria-hidden="true">7D</span><div><h3>Checked every week</h3><p>Published tournament date ranges are refreshed on a weekly schedule, with daily refresh hints sent to calendar apps.</p></div></li>
           <li><span class="trust-list__icon" aria-hidden="true">✓</span><div><h3>Dates are sanity-checked</h3><p>Each update must fit the expected season window and tournament length before it can replace known-good data.</p></div></li>
           <li><span class="trust-list__icon" aria-hidden="true">LKG</span><div><h3>Safe when sources wobble</h3><p>If a refresh fails, the feed keeps serving its last-known-good dates instead of publishing gaps or nonsense.</p></div></li>
-          <li><span class="trust-list__icon" aria-hidden="true">0</span><div><h3>No account, no tracking</h3><p>There is no signup and no personal calendar access. Your app simply reads the same public feed as everyone else.</p></div></li>
+          <li><span class="trust-list__icon" aria-hidden="true">0</span><div><h3>No account needed</h3><p>There is no signup and no personal calendar access. Your app simply reads the same public feed as everyone else.</p></div></li>
         </ul>
       </div>
     </section>

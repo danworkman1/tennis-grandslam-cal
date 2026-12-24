@@ -1,4 +1,4 @@
-import { SEED, type SlamEvent, type SlamKey } from "./seed.js";
+import { SEED, SLAM_KEYS, eventId, idOf, yearOf, type SlamEvent, type SlamKey } from "./seed.js";
 
 const MONTHS = [
   "Jan",
@@ -116,4 +116,42 @@ export function seasonEvents(events: SlamEvent[], now: Date = new Date()): SlamE
   // season onto a board captioned "the four majors" — on the cold-start path the
   // seed exists to serve.
   return pickSeason(events, now) ?? pickSeason(SEED, now) ?? SEED.slice(0, 4);
+}
+
+/**
+ * Tournaments still to finish, soonest first. The day of the final counts as still on.
+ *
+ * Next year's dates arrive one tournament at a time, so a year only counts once all
+ * four are in. Otherwise the earliest one on file might not be the next one played.
+ */
+export function remainingEvents(events: SlamEvent[], now: Date = new Date()): SlamEvent[] {
+  const today = now.toISOString().slice(0, 10);
+  const remaining = (from: SlamEvent[]) => {
+    const usable = (from as unknown[]).filter(isDisplayableEvent);
+    const ids = new Set(usable.map(idOf));
+    return usable
+      .filter((event) => SLAM_KEYS.every((key) => ids.has(eventId(key, yearOf(event)))))
+      .filter((event) => event.endExclusive > today)
+      .sort((a, b) => a.start.localeCompare(b.start));
+  };
+
+  const live = remaining(events);
+  return live.length > 0 ? live : remaining(SEED);
+}
+
+/** "17 January 2027" */
+export function longDate(iso: string): string {
+  const parsed = new Date(`${iso}T00:00:00Z`);
+  if (Number.isNaN(parsed.getTime())) return iso;
+  return new Intl.DateTimeFormat("en-GB", {
+    day: "numeric",
+    month: "long",
+    year: "numeric",
+    timeZone: "UTC",
+  }).format(parsed);
+}
+
+/** "17 January to 31 January 2027" */
+export function longRange(event: SlamEvent): string {
+  return `${longDate(event.start).replace(/ \d{4}$/, "")} to ${longDate(inclusiveEnd(event.endExclusive))}`;
 }

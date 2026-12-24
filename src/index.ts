@@ -1,14 +1,18 @@
 import { Hono, type Context } from "hono";
+import { clickTotals, countClick, isClickButton } from "./clicks.js";
 import { renderHomePage } from "./home.js";
 import { buildFaviconSvg } from "./icon.js";
 import { buildICS } from "./ics.js";
 import { findPost, renderBlogIndex, renderBlogPost, sortedPosts } from "./blog.js";
 import { renderNotFoundPage } from "./layout.js";
+import { renderPrivacyPage } from "./privacy.js";
 import { buildRobotsTxt, buildSitemap } from "./seo.js";
 import { SEED, type SlamEvent } from "./seed.js";
 import { refresh, type Env } from "./refresh.js";
 
-const app = new Hono<{ Bindings: Env }>();
+type Bindings = Env & { DB: D1Database };
+
+const app = new Hono<{ Bindings: Bindings }>();
 
 const REFRESH_INTERVAL_MS = 7 * 86_400_000; // weekly cron
 
@@ -39,7 +43,7 @@ function configuredOrigin(env: Env): URL | null {
 
 // The branded host for public URLs: PUBLIC_ORIGIN when set (so links resolve to the
 // custom domain even from the legacy workers.dev origin), else the request's own host.
-function resolvePublicOrigin(c: Context<{ Bindings: Env }>): string {
+function resolvePublicOrigin(c: Context<{ Bindings: Bindings }>): string {
   const requestUrl = new URL(c.req.url);
   return configuredOrigin(c.env)?.origin ?? `${requestUrl.protocol}//${requestUrl.host}`;
 }
@@ -54,7 +58,7 @@ function resolvePublicOrigin(c: Context<{ Bindings: Env }>): string {
  * registry that can rewrite it (see README). The canonical tag already points at the
  * branded host, but canonical is a hint, not a directive — this is the directive.
  */
-function isNonCanonicalHost(c: Context<{ Bindings: Env }>): boolean {
+function isNonCanonicalHost(c: Context<{ Bindings: Bindings }>): boolean {
   const configured = configuredOrigin(c.env);
   return configured !== null && new URL(c.req.url).host !== configured.host;
 }
@@ -66,7 +70,7 @@ function isNonCanonicalHost(c: Context<{ Bindings: Env }>): boolean {
  * the legacy-origin `X-Robots-Tag: noindex` belongs here too once that lands, and
  * it must cover the blog routes, not just the homepage.
  */
-function sharedHtmlHeaders(c: Context<{ Bindings: Env }>): Record<string, string> {
+function sharedHtmlHeaders(c: Context<{ Bindings: Bindings }>): Record<string, string> {
   return {
     "Referrer-Policy": "strict-origin-when-cross-origin",
     "X-Content-Type-Options": "nosniff",
@@ -74,6 +78,17 @@ function sharedHtmlHeaders(c: Context<{ Bindings: Env }>): Record<string, string
     // what subscribers poll on the legacy host and noindex there would be noise.
     ...(isNonCanonicalHost(c) ? { "X-Robots-Tag": "noindex" } : {}),
   };
+}
+
+/** The dates pages display: what the last refresh stored, else the bundled season. */
+async function liveEvents(env: Env): Promise<SlamEvent[]> {
+  try {
+    const parsed = JSON.parse((await env.SLAMS.get("feed:events")) ?? "[]") as SlamEvent[];
+    if (Array.isArray(parsed) && parsed.length > 0) return parsed;
+  } catch {
+    // KV down or a malformed value must never stop a page rendering.
+  }
+  return SEED;
 }
 
 app.get("/slams.ics", async (c) => {
@@ -98,11 +113,32 @@ app.get("/health", async (c) => {
   });
 });
 
+function isAdmin(c: Context<{ Bindings: Bindings }>): boolean {
+  const token = c.env.REFRESH_TOKEN;
+  return Boolean(token) && c.req.query("key") === token;
+}
+
+// Sent by the page as a beacon when a subscribe button is used. The buttons are
+// plain links, so nothing here can get between a visitor and their calendar.
+app.post("/click/:button", async (c) => {
+  const button = c.req.param("button");
+  if (!isClickButton(button)) return c.notFound();
+  // Preview links write to the live database, so trying a branch out must not count.
+  // The old production address is on workers.dev too, so its clicks are skipped as well.
+  const onWorkersDev = new URL(c.req.url).hostname.endsWith(".workers.dev");
+  if (!onWorkersDev) await countClick(c.env.DB, button);
+  return c.body(null, 204);
+});
+
+app.get("/admin/clicks", async (c) => {
+  if (!isAdmin(c)) return c.text("forbidden", 403);
+  return c.json(await clickTotals(c.env.DB));
+});
+
 // Manual refresh kick — same code path as the weekly cron. Guarded by a secret
 // so it can't be abused to hammer Wikipedia. Set REFRESH_TOKEN as a secret.
 app.get("/admin/refresh", async (c) => {
-  const token = c.env.REFRESH_TOKEN;
-  if (!token || c.req.query("key") !== token) return c.text("forbidden", 403);
+  if (!isAdmin(c)) return c.text("forbidden", 403);
   await refresh(c.env);
   const failCount = parseInt((await c.env.SLAMS.get("meta:fail_count")) ?? "0", 10);
   return c.json({ refreshed: true, fail_count: failCount });
@@ -116,14 +152,15 @@ app.get("/robots.txt", (c) => {
 });
 
 app.get("/sitemap.xml", (c) => {
-  // Every indexable HTML URL. Posts carry a hand-edited lastmod; the homepage and
-  // the blog index deliberately do not — see SitemapEntry.
+  // Every indexable HTML URL. Posts carry a hand-edited lastmod unless they update
+  // themselves; the other pages deliberately do not — see SitemapEntry.
   const entries = [
     { path: "/" },
     { path: "/blog" },
+    { path: "/privacy" },
     ...sortedPosts().map((post) => ({
       path: `/blog/${post.slug}`,
-      lastmod: post.updated ?? post.published,
+      lastmod: post.selfUpdating ? undefined : (post.updated ?? post.published),
     })),
   ];
   return c.body(buildSitemap(resolvePublicOrigin(c), entries), 200, {
@@ -150,37 +187,33 @@ app.get("/blog", (c) => {
   });
 });
 
-app.get("/blog/:slug", (c) => {
+app.get("/blog/:slug", async (c) => {
   const post = findPost(c.req.param("slug"));
   if (!post) return c.notFound(); // delegates to the app-level handler below
-  return c.html(renderBlogPost(resolvePublicOrigin(c), post), 200, {
+  return c.html(renderBlogPost(resolvePublicOrigin(c), post, await liveEvents(c.env)), 200, {
+    "Cache-Control": "public, max-age=3600",
+    ...sharedHtmlHeaders(c),
+  });
+});
+
+app.get("/privacy", (c) => {
+  return c.html(renderPrivacyPage(resolvePublicOrigin(c)), 200, {
     "Cache-Control": "public, max-age=3600",
     ...sharedHtmlHeaders(c),
   });
 });
 
 app.get("/", async (c) => {
-  let eventsRaw: string | null = null;
+  const events = await liveEvents(c.env);
   let lastSuccess: string | null = null;
   let failCountRaw: string | null = null;
   try {
-    [eventsRaw, lastSuccess, failCountRaw] = await Promise.all([
-      c.env.SLAMS.get("feed:events"),
+    [lastSuccess, failCountRaw] = await Promise.all([
       c.env.SLAMS.get("meta:last_success"),
       c.env.SLAMS.get("meta:fail_count"),
     ]);
   } catch {
     // The public page can still render its bundled season if KV is unavailable.
-  }
-
-  let events: SlamEvent[] = SEED;
-  if (eventsRaw) {
-    try {
-      const parsed = JSON.parse(eventsRaw) as SlamEvent[];
-      if (Array.isArray(parsed) && parsed.length > 0) events = parsed;
-    } catch {
-      // A malformed preview must never stop the landing page using bundled dates.
-    }
   }
 
   const failCount = parseInt(failCountRaw ?? "0", 10);
