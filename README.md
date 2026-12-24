@@ -119,19 +119,21 @@ npx wrangler secret put REFRESH_TOKEN   # required for /admin/refresh and /admin
 npx wrangler secret put ALERT_WEBHOOK   # optional alerting
 ```
 
-### Click counts
+### Database
 
-The totals live in a D1 database. Set it up before the first deploy:
+One D1 database for the whole site, named after the Worker, with a table per job. So
+far that is `subscribe_clicks`, the daily totals per subscribe button. Set it up before
+the first deploy:
 
 ```bash
 # 1. Create it, then replace the ID in wrangler.jsonc with the one this prints.
-npx wrangler d1 create tennis-clicks --update-config=false
+npx wrangler d1 create tennis-slams-ics --update-config=false
 
 # 2. Create the table. This reads the ID from wrangler.jsonc, so do step 1 first.
-npx wrangler d1 execute tennis-clicks --remote --file schema.sql
+npx wrangler d1 execute tennis-slams-ics --remote --file schema.sql
 
 # 3. Check it. No rows is right. "no such table" means step 2 didn't work.
-npx wrangler d1 execute tennis-clicks --remote --command "SELECT * FROM clicks"
+npx wrangler d1 execute tennis-slams-ics --remote --command "SELECT * FROM subscribe_clicks"
 ```
 
 Don't skip step 3. A build passes without the table, but every click is then lost
@@ -156,7 +158,7 @@ src/
   slams.ts    # presentation metadata and date formatting
   html.ts     # escapeHtml
   subscribe.ts # per-app subscribe links, copy buttons, click beacon
-  clicks.ts   # daily click totals per button, in D1 (table in schema.sql)
+  clicks.ts   # daily click totals per button, in D1 (`subscribe_clicks` in schema.sql)
   consent.ts  # Google Analytics opt-in prompt
   privacy.ts  # privacy page
 test/         # unit tests; test/browser.ts runs rendered pages in happy-dom

@@ -10,7 +10,7 @@ import { buildRobotsTxt, buildSitemap } from "./seo.js";
 import { SEED, type SlamEvent } from "./seed.js";
 import { refresh, type Env } from "./refresh.js";
 
-type Bindings = Env & { CLICKS: D1Database };
+type Bindings = Env & { DB: D1Database };
 
 const app = new Hono<{ Bindings: Bindings }>();
 
@@ -126,13 +126,13 @@ app.post("/click/:button", async (c) => {
   // Preview links write to the live database, so trying a branch out must not count.
   // The old production address is on workers.dev too, so its clicks are skipped as well.
   const onWorkersDev = new URL(c.req.url).hostname.endsWith(".workers.dev");
-  if (!onWorkersDev) await countClick(c.env.CLICKS, button);
+  if (!onWorkersDev) await countClick(c.env.DB, button);
   return c.body(null, 204);
 });
 
 app.get("/admin/clicks", async (c) => {
   if (!isAdmin(c)) return c.text("forbidden", 403);
-  return c.json(await clickTotals(c.env.CLICKS));
+  return c.json(await clickTotals(c.env.DB));
 });
 
 // Manual refresh kick — same code path as the weekly cron. Guarded by a secret

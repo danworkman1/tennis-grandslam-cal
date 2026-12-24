@@ -17,7 +17,7 @@ export async function countClick(db: D1Database, button: ClickButton): Promise<v
   const day = new Date().toISOString().slice(0, 10);
   await db
     .prepare(
-      `INSERT INTO clicks (day, button, count) VALUES (?, ?, 1)
+      `INSERT INTO subscribe_clicks (day, button, count) VALUES (?, ?, 1)
        ON CONFLICT (day, button) DO UPDATE SET count = count + 1`,
     )
     .bind(day, button)
@@ -27,7 +27,7 @@ export async function countClick(db: D1Database, button: ClickButton): Promise<v
 /** `{ "2027-01-17": { apple: 2, google: 1 } }`, oldest day first. */
 export async function clickTotals(db: D1Database): Promise<Record<string, Record<string, number>>> {
   const { results } = await db
-    .prepare("SELECT day, button, count FROM clicks ORDER BY day")
+    .prepare("SELECT day, button, count FROM subscribe_clicks ORDER BY day")
     .all<{ day: string; button: string; count: number }>();
 
   const totals: Record<string, Record<string, number>> = {};

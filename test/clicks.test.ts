@@ -8,17 +8,17 @@ const ORIGIN = "https://grandslamcalendar.com";
 // A real local D1 rather than a fake, because the counting happens in the SQL.
 // `remoteBindings: false` matters: these tests empty the table, so they must never
 // reach the live database, even if the binding is later marked `"remote": true`.
-let proxy: Awaited<ReturnType<typeof getPlatformProxy<{ CLICKS: D1Database }>>>;
+let proxy: Awaited<ReturnType<typeof getPlatformProxy<{ DB: D1Database }>>>;
 
 beforeAll(async () => {
   proxy = await getPlatformProxy({ persist: false, remoteBindings: false });
-  await proxy.env.CLICKS.prepare(readFileSync("schema.sql", "utf8")).run();
+  await proxy.env.DB.prepare(readFileSync("schema.sql", "utf8")).run();
 }, 30_000);
 
 afterAll(() => proxy.dispose());
 
 beforeEach(async () => {
-  await proxy.env.CLICKS.prepare("DELETE FROM clicks").run();
+  await proxy.env.DB.prepare("DELETE FROM subscribe_clicks").run();
 });
 
 afterEach(() => {
@@ -28,7 +28,7 @@ afterEach(() => {
 const send = (path: string, method = "GET", { origin = ORIGIN, token = "secret" as string | null } = {}) =>
   worker.fetch(
     new Request(`${origin}${path}`, { method }),
-    { SLAMS: { get: async () => null }, PUBLIC_ORIGIN: ORIGIN, REFRESH_TOKEN: token ?? undefined, CLICKS: proxy.env.CLICKS } as never,
+    { SLAMS: { get: async () => null }, PUBLIC_ORIGIN: ORIGIN, REFRESH_TOKEN: token ?? undefined, DB: proxy.env.DB } as never,
     {} as ExecutionContext,
   );
 const totals = async () => (await send("/admin/clicks?key=secret")).json();
