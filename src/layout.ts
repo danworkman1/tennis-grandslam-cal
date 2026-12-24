@@ -12,7 +12,10 @@ import { GOOGLE_NOTE, renderSubscribeLinks } from "./subscribe.js";
 export type HeadOptions = {
   title: string;
   description: string;
-  /** Absolute, already-escaped. Used for both <link rel=canonical> and og:url. */
+  /**
+   * Absolute, already-escaped. Used for <link rel=canonical> and og:url, and the share
+   * image URL is built from it.
+   */
   canonicalUrl: string;
   ogTitle: string;
   ogDescription: string;
@@ -834,6 +837,7 @@ ${renderHead(head)}
       transition: border-color 160ms ease, transform 160ms ease;
     }
     .post-list a:hover { border-color: var(--green); transform: translateY(-2px); }
+    .post-list a:focus-visible { outline-color: var(--green); }
     .post-list h2, .post-list h3 { margin: 0 0 0.35rem; font-size: 1.2rem; line-height: 1.35; }
     .post-list p { margin: 0; color: var(--muted); font-size: 0.95rem; }
     .post-list time { display: block; margin-top: 0.6rem; color: var(--muted); font-size: 0.78rem; }
@@ -842,9 +846,9 @@ ${renderHead(head)}
     .guides .post-list { display: grid; grid-template-columns: repeat(2, 1fr); gap: 1rem; max-width: none; margin: 0; }
     .guides .post-list li { margin: 0; }
     .guides .post-list a { height: 100%; }
+    @media (max-width: 700px) { .guides .post-list { grid-template-columns: 1fr; } }
 
     @media (max-width: 720px) {
-      .guides .post-list { grid-template-columns: 1fr; }
       .prose { font-size: 1rem; }
       .prose h2 { margin-top: 2.4rem; }
       .post-cta { border-radius: 16px; }

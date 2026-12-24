@@ -92,6 +92,13 @@ describe("renderPage head", () => {
     expect(html).toContain(`<meta property="og:image:height" content="${png.readUInt32BE(20)}">`);
   });
 
+  it("serves the picture, and nothing else, from public/", () => {
+    // Without run_worker_first, a file in public/ would silently replace a page or the feed.
+    expect(readFileSync("wrangler.jsonc", "utf8")).toContain(
+      '"assets": { "directory": "./public", "run_worker_first": ["/*", "!/share.png"] }',
+    );
+  });
+
   it("defaults og:type to website but lets a page override it", () => {
     expect(page()).toContain('<meta property="og:type" content="website">');
     expect(page({ head: { ...HEAD, ogType: "article" } })).toContain(

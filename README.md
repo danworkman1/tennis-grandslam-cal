@@ -64,7 +64,7 @@ Notes baked into the parser:
 | `GET /robots.txt` | Allows crawling, disallows `/admin/`, points at the sitemap. Replaces Cloudflare's default managed robots.txt. |
 | `GET /sitemap.xml` | Homepage, guide index and every post. URLs use `PUBLIC_ORIGIN`. |
 | `GET /favicon.svg` | Site icon (inline SVG). |
-| `GET /share.png` | Picture shown when a page is shared. Served straight from `public/`. Its source is `scripts/share-image.html`. |
+| `GET /share.png` | Picture shown when a page is shared. The only file served from `public/`. Its source is `scripts/share-image.html`. |
 | `GET /admin/refresh?key=<TOKEN>` | Manually run the refresh (same path as cron). Guarded by the `REFRESH_TOKEN` secret. |
 
 ## Development
@@ -163,14 +163,16 @@ src/
   consent.ts  # Google Analytics opt-in prompt
   privacy.ts  # privacy page
 test/         # unit tests; test/browser.ts runs rendered pages in happy-dom
+public/       # share.png, the only static file served
+scripts/      # source for share.png
 ```
 
 ### Adding a post
 
 Posts are plain TS objects in the `POSTS` array in `src/blog.ts` — no markdown
 pipeline, no CMS, no build step. Add one and it is automatically routed at
-`/blog/<slug>`, listed on `/blog`, and included in `sitemap.xml` with a `lastmod`
-taken from its `updated ?? published` date.
+`/blog/<slug>`, listed on `/blog` and the homepage by its title and description, and
+included in `sitemap.xml` with a `lastmod` taken from its `updated ?? published` date.
 
 `body` is a function receiving the resolved feed URLs, the live tournament dates and
 the current time. A post can drop the subscribe CTA (`renderSubscribeCta`) inline at the

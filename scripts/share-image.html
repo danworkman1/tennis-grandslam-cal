@@ -7,6 +7,9 @@
   "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome" --headless \
     --window-size=1200,630 --hide-scrollbars \
     --screenshot=public/share.png "file://$PWD/scripts/share-image.html"
+
+  Then add ?v=2 to the /share.png address in src/layout.ts and test/layout.test.ts, and
+  raise it each time after that. Facebook keeps the old picture for an address it already has.
 -->
 <html lang="en">
 <meta charset="utf-8">
