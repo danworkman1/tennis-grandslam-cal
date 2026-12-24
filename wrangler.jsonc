@@ -14,6 +14,8 @@
   "d1_databases": [
     { "binding": "DB", "database_name": "tennis-slams-ics", "database_id": "cf64c850-ec31-47ff-90e6-185b152e6ff0" }
   ],
+  // Files in public/ are served as they are. Everything else goes to the Worker.
+  "assets": { "directory": "./public" },
   "triggers": {
     "crons": ["0 6 * * 1"]
   },

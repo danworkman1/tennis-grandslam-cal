@@ -63,7 +63,8 @@ Notes baked into the parser:
 | `GET /admin/clicks?key=<TOKEN>` | Daily click totals per button. Guarded by the `REFRESH_TOKEN` secret. |
 | `GET /robots.txt` | Allows crawling, disallows `/admin/`, points at the sitemap. Replaces Cloudflare's default managed robots.txt. |
 | `GET /sitemap.xml` | Homepage, guide index and every post. URLs use `PUBLIC_ORIGIN`. |
-| `GET /favicon.svg` | Site icon (inline SVG, no static assets needed). |
+| `GET /favicon.svg` | Site icon (inline SVG). |
+| `GET /share.png` | Picture shown when a page is shared. Served straight from `public/`. Its source is `scripts/share-image.html`. |
 | `GET /admin/refresh?key=<TOKEN>` | Manually run the refresh (same path as cron). Guarded by the `REFRESH_TOKEN` secret. |
 
 ## Development

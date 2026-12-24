@@ -1,3 +1,4 @@
+import { sortedPosts } from "./blog.js";
 import { escapeHtml } from "./html.js";
 import { renderPage } from "./layout.js";
 import { SEED, type SlamEvent } from "./seed.js";
@@ -43,6 +44,19 @@ function renderSlamCards(events: SlamEvent[]): string {
         </div>
       </article>`;
     })
+    .join("");
+}
+
+function renderGuideLinks(): string {
+  return sortedPosts()
+    .map(
+      (post) => `<li>
+          <a href="/blog/${escapeHtml(post.slug)}">
+            <h3>${escapeHtml(post.title)}</h3>
+            <p>${escapeHtml(post.description)}</p>
+          </a>
+        </li>`,
+    )
     .join("");
 }
 
@@ -209,6 +223,14 @@ export function renderHomePage(
           <li><span class="trust-list__icon" aria-hidden="true">0</span><div><h3>No account needed</h3><p>There is no signup and no personal calendar access. Your app simply reads the same public feed as everyone else.</p></div></li>
         </ul>
       </div>
+    </section>
+
+    <section class="section guides shell" aria-labelledby="guides-title">
+      <div class="section-heading">
+        <div><p class="eyebrow">Guides</p><h2 id="guides-title">Know the season.</h2></div>
+        <p>When the next one starts, how the year fits together and how to get it all into your calendar.</p>
+      </div>
+      <ul class="post-list">${renderGuideLinks()}</ul>
     </section>
 
     <section class="section faq shell" aria-labelledby="faq-title">

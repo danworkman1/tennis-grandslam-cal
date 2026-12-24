@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { POSTS } from "../src/blog.js";
 import { renderHomePage } from "../src/home.js";
 import type { SlamEvent } from "../src/seed.js";
 
@@ -199,6 +200,14 @@ describe("renderHomePage", () => {
 
     expect(html).toContain('class="feed-url"');
     expect(html).toContain("readonly");
+  });
+
+  it("links straight to every guide, by its title", () => {
+    const html = renderHomePage("https://calendar.example.com");
+
+    for (const post of POSTS) {
+      expect(html).toMatch(new RegExp(`<a href="/blog/${post.slug}">\\s*<h3>${post.title.replace("?", "\\?")}</h3>`));
+    }
   });
 
   it("credits the author with a followed backlink", () => {
