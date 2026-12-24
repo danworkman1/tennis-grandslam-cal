@@ -44,6 +44,7 @@ ${renderSiteNav()}
 
         <h2>Subscribe buttons</h2>
         <p>The site keeps a daily total of how many times each subscribe button is pressed. It's a number per button. Nothing about you is stored with it.</p>
+        <p>The Google button also puts a random code in the calendar address, because Google needs a different address for each person. The code shows up in Cloudflare's request logs when Google checks for new dates. This site can't tell who it belongs to.</p>
 
         <h2>Your calendar</h2>
         <p>Subscribing doesn't give this site any access to your calendar. Your app downloads the same public file as everyone else.</p>

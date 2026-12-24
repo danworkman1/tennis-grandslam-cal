@@ -7,12 +7,18 @@ import { escapeHtml } from "./html.js";
  *
  * Neither Google nor Microsoft documents these URLs. They are the formats the big
  * add-to-calendar libraries use. Google wants the webcal address, Outlook the https one.
+ *
+ * Google also needs a different address each time, hence the random `g`, which the feed
+ * ignores. It keeps one copy of a feed per address and shares it between subscribers. If
+ * that copy is private, everyone else gets "You don't have access", and the copy for the
+ * plain address already is.
  */
 export function subscribeLinks(httpsFeedUrl: string) {
   const webcalFeedUrl = httpsFeedUrl.replace(/^https?:/i, "webcal:");
+  const googleFeedUrl = `${webcalFeedUrl}?g=${crypto.randomUUID().slice(0, 8)}`;
   return {
     apple: webcalFeedUrl,
-    google: `https://calendar.google.com/calendar/render?cid=${encodeURIComponent(webcalFeedUrl)}`,
+    google: `https://calendar.google.com/calendar/render?cid=${encodeURIComponent(googleFeedUrl)}`,
     outlook:
       `https://outlook.live.com/calendar/0/addfromweb/?url=${encodeURIComponent(httpsFeedUrl)}` +
       `&name=${encodeURIComponent("Tennis Grand Slams")}`,

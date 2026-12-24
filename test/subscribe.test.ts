@@ -21,7 +21,15 @@ describe("subscribeLinks", () => {
     const url = new URL(links.google);
 
     expect(url.host).toBe("calendar.google.com");
-    expect(url.searchParams.get("cid")).toBe("webcal://grandslamcalendar.com/slams.ics");
+    expect(url.searchParams.get("cid")).toMatch(
+      /^webcal:\/\/grandslamcalendar\.com\/slams\.ics\?g=[0-9a-f]{8}$/,
+    );
+  });
+
+  it("gives every Google link its own address, so nobody is sent to a stranger's private copy", () => {
+    const addresses = Array.from({ length: 20 }, () => subscribeLinks(FEED).google);
+
+    expect(new Set(addresses).size).toBe(20);
   });
 
   it("hands Outlook.com the https address and a calendar name", () => {
@@ -41,7 +49,8 @@ describe.each([
     const { document } = openPage(render());
     const button = document.querySelector(`a[data-click="${app}"]`);
 
-    expect(button?.getAttribute("href")).toBe(subscribeLinks(FEED)[app]);
+    const withoutCode = (href?: string | null) => href?.replace(/g%3D[0-9a-f]{8}/, "g%3D");
+    expect(withoutCode(button?.getAttribute("href"))).toBe(withoutCode(subscribeLinks(FEED)[app]));
   });
 
   it("copies the feed URL from every copy button, and says so", async () => {
