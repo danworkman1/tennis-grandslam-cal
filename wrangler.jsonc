@@ -10,9 +10,9 @@
   "kv_namespaces": [
     { "binding": "SLAMS", "id": "eef1e5492f02467ab3ebe26291f1a514" }
   ],
-  // Placeholder ID until the database exists. See "Database" in the README.
+  // Tables are in schema.sql. See "Database" in the README.
   "d1_databases": [
-    { "binding": "DB", "database_name": "tennis-slams-ics", "database_id": "00000000-0000-0000-0000-000000000000" }
+    { "binding": "DB", "database_name": "tennis-slams-ics", "database_id": "cf64c850-ec31-47ff-90e6-185b152e6ff0" }
   ],
   "triggers": {
     "crons": ["0 6 * * 1"]
