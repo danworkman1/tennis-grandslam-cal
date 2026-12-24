@@ -12,7 +12,10 @@ import { GOOGLE_NOTE, renderSubscribeLinks } from "./subscribe.js";
 export type HeadOptions = {
   title: string;
   description: string;
-  /** Absolute, already-escaped. Used for both <link rel=canonical> and og:url. */
+  /**
+   * Absolute, already-escaped. Used for <link rel=canonical> and og:url, and the share
+   * image URL is built from it.
+   */
   canonicalUrl: string;
   ogTitle: string;
   ogDescription: string;
@@ -32,6 +35,8 @@ export type PageOptions = {
 };
 
 function renderHead(head: HeadOptions): string {
+  // Whoever builds the preview fetches the picture from elsewhere, so it needs a full URL.
+  const shareImageUrl = new URL("/share.png", head.canonicalUrl).href;
   return `  <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>${head.title}</title>
@@ -44,7 +49,11 @@ function renderHead(head: HeadOptions): string {
   <meta property="og:title" content="${head.ogTitle}">
   <meta property="og:description" content="${head.ogDescription}">
   <meta property="og:url" content="${head.canonicalUrl}">
-  <meta name="twitter:card" content="summary">
+  <meta property="og:image" content="${shareImageUrl}">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="Every Grand Slam. One calendar. Australian Open, Roland-Garros, Wimbledon and US Open.">
+  <meta name="twitter:card" content="summary_large_image">
   <script type="application/ld+json">${head.structuredData}</script>`;
 }
 
@@ -828,9 +837,16 @@ ${renderHead(head)}
       transition: border-color 160ms ease, transform 160ms ease;
     }
     .post-list a:hover { border-color: var(--green); transform: translateY(-2px); }
-    .post-list h2 { margin: 0 0 0.35rem; font-size: 1.2rem; }
+    .post-list a:focus-visible { outline-color: var(--green); }
+    .post-list h2, .post-list h3 { margin: 0 0 0.35rem; font-size: 1.2rem; line-height: 1.35; }
     .post-list p { margin: 0; color: var(--muted); font-size: 0.95rem; }
     .post-list time { display: block; margin-top: 0.6rem; color: var(--muted); font-size: 0.78rem; }
+
+    .guides { padding-top: 0; }
+    .guides .post-list { display: grid; grid-template-columns: repeat(2, 1fr); gap: 1rem; max-width: none; margin: 0; }
+    .guides .post-list li { margin: 0; }
+    .guides .post-list a { height: 100%; }
+    @media (max-width: 700px) { .guides .post-list { grid-template-columns: 1fr; } }
 
     @media (max-width: 720px) {
       .prose { font-size: 1rem; }

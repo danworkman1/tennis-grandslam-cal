@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { renderPage, renderFooter } from "../src/layout.js";
 
@@ -70,6 +71,31 @@ describe("renderPage head", () => {
     expect(html).toContain('<meta name="description" content="A description">');
     expect(html).toContain(
       '<script type="application/ld+json">{"@context":"https://schema.org"}</script>',
+    );
+  });
+
+  it("gives shared links a large picture, at an absolute URL", () => {
+    const html = page();
+
+    expect(html).toContain(
+      '<meta property="og:image" content="https://grandslamcalendar.com/share.png">',
+    );
+    expect(html).toContain('<meta name="twitter:card" content="summary_large_image">');
+  });
+
+  it("states the picture's real size", () => {
+    // A PNG keeps its width and height in bytes 16 to 24.
+    const png = readFileSync("public/share.png");
+    const html = page();
+
+    expect(html).toContain(`<meta property="og:image:width" content="${png.readUInt32BE(16)}">`);
+    expect(html).toContain(`<meta property="og:image:height" content="${png.readUInt32BE(20)}">`);
+  });
+
+  it("serves the picture, and nothing else, from public/", () => {
+    // Without run_worker_first, a file in public/ would silently replace a page or the feed.
+    expect(readFileSync("wrangler.jsonc", "utf8")).toContain(
+      '"assets": { "directory": "./public", "run_worker_first": ["/*", "!/share.png"] }',
     );
   });
 

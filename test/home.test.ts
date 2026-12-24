@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
+import { POSTS } from "../src/blog.js";
 import { renderHomePage } from "../src/home.js";
 import type { SlamEvent } from "../src/seed.js";
+import { openPage } from "./browser.js";
 
 /** Two complete seasons on file, which is what the feed holds mid-year. */
 const TWO_SEASONS: SlamEvent[] = [
@@ -199,6 +201,14 @@ describe("renderHomePage", () => {
 
     expect(html).toContain('class="feed-url"');
     expect(html).toContain("readonly");
+  });
+
+  it("links straight to every guide, by its title", () => {
+    const { document } = openPage(renderHomePage("https://calendar.example.com"));
+
+    for (const post of POSTS) {
+      expect(document.querySelector(`a[href="/blog/${post.slug}"] h3`)?.textContent).toBe(post.title);
+    }
   });
 
   it("credits the author with a followed backlink", () => {

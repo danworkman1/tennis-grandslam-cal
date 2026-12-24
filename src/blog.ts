@@ -158,7 +158,7 @@ const NEXT_SLAM_POST: BlogPost = {
   slug: "when-is-the-next-tennis-grand-slam",
   title: "When is the next tennis Grand Slam?",
   description:
-    "The next tennis Grand Slam, when it starts and finishes and where it's played. The dates on this page update themselves after every final.",
+    "The next tennis Grand Slam, when it starts and finishes and where it's played. The dates update themselves after every final.",
   lede: "When a tournament finishes, this page moves on to the next one by itself.",
   published: "2026-12-23",
   selfUpdating: true,

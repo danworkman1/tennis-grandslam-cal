@@ -14,6 +14,10 @@
   "d1_databases": [
     { "binding": "DB", "database_name": "tennis-slams-ics", "database_id": "cf64c850-ec31-47ff-90e6-185b152e6ff0" }
   ],
+  // Only /share.png is served from public/. Everything else goes to the Worker first, so a
+  // file in there can't replace a page or the calendar feed. To serve another file, add
+  // "!/its-name".
+  "assets": { "directory": "./public", "run_worker_first": ["/*", "!/share.png"] },
   "triggers": {
     "crons": ["0 6 * * 1"]
   },

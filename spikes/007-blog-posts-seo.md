@@ -26,7 +26,7 @@ Answers to the three decisions #7 asked for:
 |---|---|
 | **Blog vs generated pages** | Neither, yet. Homepage first, then one hand-written page. Year-scoped generated pages are ruled out on data grounds; perennial per-tournament hubs are ruled out on thin-content grounds. |
 | **Content storage** | Plain TS modules exporting `{slug, title, description, published, body}`, with a documented promotion path to pre-rendered markdown at around post five. Both were built and proven; TS modules win at the volume this project will realistically reach. |
-| **Routing** | Same-origin `/blog` + `/blog/:slug` in Hono, one app-level `app.notFound()`, explicit `/blog/` → `/blog` redirect. **No static-assets binding** — it silently shadows `/slams.ics`, reproduced below. |
+| **Routing** | Same-origin `/blog` + `/blog/:slug` in Hono, one app-level `app.notFound()`, explicit `/blog/` → `/blog` redirect. **No static-assets binding** — it silently shadows `/slams.ics`, reproduced below. Changed in PR #29, see [§3.1](#31-the-static-assets-binding-is-genuinely-dangerous-here). |
 
 And one finding that is not about SEO at all but outranks everything in this issue: see
 [§1.2](#12-the-january-2027-problem).
@@ -238,6 +238,11 @@ types, what a nav link points at, and what a sitemap lists. Do not record it as 
 
 None of this matters if the recommendation is followed, because Worker-rendered HTML needs no
 assets binding at all. It matters if someone reaches for one later.
+
+**Update, PR #29:** the binding is now on, for the share image only.
+`run_worker_first: ["/*", "!/share.png"]` sends every other path to the Worker, so a file in
+`public/` can't shadow a route. The problem with `!/blog/*` above doesn't apply, because this
+rule names one exact file.
 
 ### 3.2 On "same-origin `/blog/*` is the better SEO answer"
 

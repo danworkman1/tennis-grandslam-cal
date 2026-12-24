@@ -1,7 +1,6 @@
-// Favicon as an inline SVG string. This Worker has no assets binding — it returns
-// everything from template literals — so the icon is built here and served from a
-// route, exactly like buildRobotsTxt/buildSitemap in seo.ts. A pure builder keeps it
-// unit-testable without the router.
+// Favicon as an inline SVG string, built here and served from a route, exactly like
+// buildRobotsTxt/buildSitemap in seo.ts. A pure builder keeps it unit-testable without
+// the router.
 //
 // The mark is a tennis ball drawn from the site palette (--ball on --green-deep),
 // mirroring the CSS-only .brand__ball in home.ts. Modern browsers and Google's
