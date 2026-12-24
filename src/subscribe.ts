@@ -25,11 +25,13 @@ export function subscribeLinks(httpsFeedUrl: string) {
   };
 }
 
+// Google and Outlook are web pages, so they open in a new tab and leave the site up. Apple's
+// webcal link opens an app, and a new tab would only leave a blank one behind.
 export function renderSubscribeLinks(httpsFeedUrl: string): string {
   const links = subscribeLinks(httpsFeedUrl);
   return `<a class="button button--primary" data-click="apple" href="${escapeHtml(links.apple)}">Apple</a>
-          <a class="button button--primary" data-click="google" href="${escapeHtml(links.google)}">Google</a>
-          <a class="button button--primary" data-click="outlook" href="${escapeHtml(links.outlook)}">Outlook.com</a>`;
+          <a class="button button--primary" data-click="google" href="${escapeHtml(links.google)}" target="_blank" rel="noopener">Google</a>
+          <a class="button button--primary" data-click="outlook" href="${escapeHtml(links.outlook)}" target="_blank" rel="noopener">Outlook.com</a>`;
 }
 
 export const GOOGLE_NOTE =

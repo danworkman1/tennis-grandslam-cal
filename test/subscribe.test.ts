@@ -53,6 +53,16 @@ describe.each([
     expect(withoutCode(button?.getAttribute("href"))).toBe(withoutCode(subscribeLinks(FEED)[app]));
   });
 
+  it("keeps the site open: web calendars get a new tab, Apple hands over to its app", () => {
+    const { document } = openPage(render());
+    const target = (app: string) =>
+      document.querySelector(`a[data-click="${app}"]`)?.getAttribute("target");
+
+    expect(target("google")).toBe("_blank");
+    expect(target("outlook")).toBe("_blank");
+    expect(target("apple")).toBeNull();
+  });
+
   it("copies the feed URL from every copy button, and says so", async () => {
     const { document, copied } = openPage(render());
     const buttons = [...document.querySelectorAll("button[data-click='copy']")];
